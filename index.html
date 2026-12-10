@@ -1,0 +1,1645 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Protótipo Safepark · Lente 8 Estacionar para Não Dirigir</title>
+  <meta name="description" content="Protótipo Safepark: plataforma que organiza informações de estacionamentos do Centro do Recife (localização, preço, horário e condições) para o motorista decidir antes de sair de casa. Projeto Integrador, ADM Tech, CESAR School.">
+  <meta name="theme-color" content="#070b16">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234c8dff'/%3E%3Ctext x='32' y='43' font-family='Arial' font-weight='800' font-size='28' text-anchor='middle' fill='%23070b16'%3EPS%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+:root {
+  --bg: #070b16; --bg-2: #0c1222; --surface: #111a2e; --surface-2: #17213a;
+  --line: rgba(200,215,255,.09); --line-2: rgba(200,215,255,.16);
+  --text: #eaeef7; --muted: #a7b1c6; --soft: #c4cce0;
+  --azul: #4c8dff; --azul-2: #8bb4ff;
+  --ok: #34d399; --aviso: #f5b83d; --erro: #f2545b;
+  --raio: 18px;
+  --display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --body: 'Hanken Grotesk', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --gutter: clamp(16px, 4vw, 56px);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--text); font: 400 16px/1.6 var(--body); overflow-x: hidden; -webkit-font-smoothing: antialiased;
+  background: radial-gradient(900px 500px at 85% -5%, rgba(76,141,255,.14), transparent 60%), radial-gradient(700px 420px at -5% 35%, rgba(52,211,153,.07), transparent 60%), var(--bg);
+  background-attachment: fixed;
+}
+a { color: inherit; }
+p { margin: 0; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; letter-spacing: -.02em; margin: 0; line-height: 1.06; }
+:focus-visible { outline: 2px solid var(--azul-2); outline-offset: 3px; border-radius: 8px; }
+.pular { position: absolute; left: -999px; top: 8px; background: var(--azul); color: #000; padding: 8px 14px; border-radius: 8px; z-index: 100; }
+.pular:focus { left: 8px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 22px; border-radius: 999px; border: 0; cursor: pointer; color: #050914; font: 600 15px/1 var(--body); text-decoration: none;
+  background: linear-gradient(135deg, var(--azul), #6aa2ff); box-shadow: 0 8px 26px -8px rgba(76,141,255,.65); transition: transform .18s, filter .18s, background .2s; }
+.btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.btn-ghost { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+.btn-ghost:hover { background: rgba(76,141,255,.08); }
+.btn-sm { padding: 10px 16px; font-size: 14px; }
+.link { background: none; border: 0; color: var(--azul-2); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 0; }
+
+/* Nav */
+.nav { position: fixed; inset: 12px var(--gutter) auto; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 10px 10px 18px; border-radius: 999px; background: rgba(10,15,30,.62); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); border: 1px solid var(--line); }
+.marca { display: flex; align-items: center; gap: 10px; font: 700 18px var(--display); text-decoration: none; letter-spacing: -.01em; white-space: nowrap; }
+.marca-p { width: 30px; height: 30px; border-radius: 9px; background: var(--azul); color: var(--bg); display: grid; place-items: center; font: 800 13px var(--display); letter-spacing: -.02em; }
+.nav nav { display: flex; gap: 24px; font-size: 14px; color: var(--muted); }
+.nav nav a { text-decoration: none; transition: color .2s; }
+.nav nav a:hover { color: var(--text); }
+
+/* Hero */
+.hero { min-height: 100svh; display: grid; grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); gap: clamp(24px,4vw,64px); align-items: center; padding: 130px var(--gutter) 80px; max-width: 1440px; margin: 0 auto; }
+.hero-kicker { font: 500 17px/1.4 var(--body); color: var(--azul-2); margin-bottom: 18px; }
+.hero h1 { font-size: clamp(42px, 6.6vw, 96px); font-weight: 800; letter-spacing: -.035em; }
+.hero h1 em { font-style: normal; color: var(--azul); }
+.lead { margin-top: 26px; font-size: clamp(17px,1.5vw,20px); color: var(--soft); max-width: 54ch; }
+.cta { display: flex; gap: 12px; margin-top: 34px; flex-wrap: wrap; }
+.hero-stats { display: flex; gap: clamp(20px,4vw,48px); margin: 52px 0 0; padding-top: 24px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.hero-stats dt { font: 500 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.hero-stats dd { margin: 6px 0 0; font: 700 32px/1 var(--display); }
+.hero-stats small { display: block; font: 500 12px var(--body); color: var(--muted); margin-top: 6px; }
+.hero-mapa { border-radius: 24px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px -30px rgba(76,141,255,.35); background: var(--bg-2); }
+.hero-nota { font: 500 12px var(--mono); color: var(--muted); margin-top: 12px; }
+.hero-nota span { color: var(--aviso); }
+
+/* Seções */
+.secao { padding: clamp(72px,11vw,150px) var(--gutter); max-width: 1320px; margin: 0 auto; }
+.secao-cab { max-width: 780px; margin-bottom: clamp(32px,5vw,60px); }
+.secao h2 { font-size: clamp(32px,4.8vw,60px); }
+.eyebrow { font: 500 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--azul-2); margin-bottom: 18px; }
+.sub { margin-top: 18px; color: var(--muted); font-size: 18px; max-width: 62ch; }
+
+.grid3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+.cartao { background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,0) 55%), var(--surface); border: 1px solid var(--line); border-radius: var(--raio); padding: 30px 26px; box-shadow: 0 18px 40px -24px rgba(0,0,0,.7); transition: transform .25s, border-color .25s; }
+.cartao:hover { border-color: var(--line-2); transform: translateY(-3px); }
+.cartao .num { font: 800 clamp(44px,5.4vw,68px)/1 var(--display); letter-spacing: -.04em; margin-bottom: 16px; }
+.cartao .num.tom { color: var(--aviso); }
+.cartao p:last-child { color: var(--soft); }
+.cartao h3 { font-size: 22px; margin-bottom: 10px; }
+.cartao .tag { display: inline-block; font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; padding: 4px 9px; border-radius: 99px; margin-bottom: 14px; background: rgba(245,184,61,.12); color: var(--aviso); }
+.cartao .tag.azul { background: rgba(76,141,255,.14); color: var(--azul-2); }
+.cartao .tag.ok { background: rgba(52,211,153,.14); color: var(--ok); }
+.historia { margin: 52px 0 0; padding: 0 0 0 28px; border-left: 3px solid var(--azul); max-width: 900px; }
+.historia p { font: 500 clamp(20px,2.3vw,28px)/1.4 var(--display); letter-spacing: -.01em; }
+.historia cite { display: block; margin-top: 14px; font: 500 12px var(--mono); color: var(--muted); font-style: normal; text-transform: uppercase; letter-spacing: .1em; }
+.dificuldades { margin: 40px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2,1fr); gap: 10px 28px; max-width: 980px; }
+.dificuldades li { padding-left: 22px; position: relative; color: var(--soft); }
+.dificuldades li::before { content: ''; position: absolute; left: 0; top: .62em; width: 8px; height: 8px; border-radius: 50%; background: var(--azul); }
+
+.passos { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+.passos li { padding: 26px 22px 28px; border-radius: var(--raio); background: var(--surface); border: 1px solid var(--line); }
+.passos span { font: 600 13px var(--mono); color: var(--azul-2); display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line-2); margin-bottom: 26px; }
+.passos h3 { font-size: 21px; margin-bottom: 10px; }
+.passos p { color: var(--muted); font-size: 15px; }
+.passos-nota { margin-top: 22px; color: var(--muted); font-size: 15px; max-width: 70ch; }
+.passos-nota b { color: var(--text); }
+
+/* App */
+.app { max-width: 1440px; }
+.aviso { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 14px 18px; border-radius: 14px; margin-bottom: 14px; font-size: 14px; color: #f6dfae; background: rgba(245,184,61,.08); border: 1px solid rgba(245,184,61,.28); }
+.aviso.azul { color: #cfe0ff; background: rgba(76,141,255,.08); border-color: rgba(76,141,255,.3); }
+.aviso .link { margin-left: auto; color: inherit; }
+.app-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; margin-top: 18px; }
+.mapa { position: relative; border-radius: 24px; overflow: hidden; background: var(--bg-2); border: 1px solid var(--line); box-shadow: 0 30px 80px -30px rgba(76,141,255,.35); align-self: start; }
+.mapa > svg { display: block; width: 100%; height: auto; }
+.mapa-legenda { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 12px 16px; border-top: 1px solid var(--line); font: 500 12px var(--mono); color: var(--muted); }
+.mapa-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.painel { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.painel > * { background: var(--surface); border: 1px solid var(--line); border-radius: var(--raio); padding: 20px; }
+.rotulo { font: 500 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 10px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { float: left; width: 100%; padding: 0; font: 500 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 12px; }
+.destino-lista { clear: both; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.destino-btn { display: grid; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 12px; cursor: pointer; background: var(--surface-2); border: 1px solid var(--line); color: var(--text); font: 600 14px var(--body); transition: border-color .2s, background .2s, transform .15s; }
+.destino-btn:hover { border-color: var(--line-2); }
+.destino-btn:active { transform: scale(.98); }
+.destino-btn small { font: 500 12px var(--mono); color: var(--muted); }
+.destino-btn[aria-pressed="true"] { border-color: var(--azul); background: rgba(76,141,255,.12); }
+.filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.filtros label, .campo-l { display: grid; gap: 6px; font: 500 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+select, textarea, input[type=text] { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); font: 500 14px var(--body); }
+select:focus, textarea:focus { outline: 2px solid var(--azul-2); outline-offset: 1px; }
+textarea { resize: vertical; min-height: 84px; }
+.check { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; color: var(--soft); cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--azul); }
+
+.lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lote { width: 100%; text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text); font: 500 14px var(--body); cursor: pointer; transition: border-color .2s, background .2s; }
+.lote:hover { border-color: var(--line-2); }
+.lote[aria-pressed="true"] { border-color: var(--azul); background: rgba(76,141,255,.1); }
+.lote .nome { font: 700 15px var(--display); }
+.lote .meta { grid-column: 1; color: var(--muted); font-size: 13px; }
+.lote .preco { grid-column: 2; grid-row: 1 / span 2; text-align: right; align-self: center; font: 600 17px var(--mono); }
+.lote .preco small { display: block; font: 500 11px var(--body); color: var(--muted); }
+.lote .alerta { grid-column: 1 / -1; font-size: 12px; color: var(--aviso); }
+.lote.fora { opacity: .6; }
+.selo { display: inline-block; font: 600 11px var(--body); padding: 3px 8px; border-radius: 99px; margin-left: 6px; vertical-align: 1px; }
+.selo.v { background: rgba(52,211,153,.14); color: var(--ok); }
+.selo.n { background: rgba(245,184,61,.14); color: var(--aviso); }
+
+.detalhe { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 18px; margin-top: 18px; }
+.detalhe > * { background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,0) 55%), var(--surface); border: 1px solid var(--line); border-radius: var(--raio); padding: 22px; box-shadow: 0 18px 40px -24px rgba(0,0,0,.7); min-width: 0; }
+.detalhe h3 { font-size: 24px; margin-bottom: 4px; }
+.ficha { margin: 14px 0 0; display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; font-size: 14px; }
+.ficha dt { font: 500 12px var(--mono); color: var(--muted); text-transform: uppercase; padding-top: 2px; }
+.ficha dd { margin: 0; color: var(--soft); }
+.ficha dd b { color: var(--text); }
+.dica { font-size: 13px; color: var(--muted); }
+.form { display: grid; gap: 12px; margin-top: 4px; }
+.toast { min-height: 40px; font-size: 14px; padding: 10px 12px; border-radius: 10px; opacity: 0; transition: opacity .25s; }
+.toast.on { opacity: 1; background: rgba(52,211,153,.1); color: #a9f0d3; }
+.votos { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 10px; }
+.voto { border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); font: 600 14px var(--body); padding: 10px 14px; border-radius: 99px; cursor: pointer; transition: border-color .2s, background .2s; }
+.voto:hover { border-color: var(--azul-2); }
+.voto[aria-pressed="true"] { background: rgba(76,141,255,.18); border-color: var(--azul); }
+.relatos { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; max-height: 130px; overflow: auto; font-size: 13px; color: var(--soft); }
+.relatos li { padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
+
+/* Validação */
+.metas { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+.meta .num { font: 800 clamp(40px,4.6vw,60px)/1 var(--display); letter-spacing: -.04em; color: var(--azul-2); }
+.meta .num small { font-size: .4em; letter-spacing: 0; color: var(--muted); font-weight: 600; margin-left: 6px; }
+.meta .barra { height: 8px; border-radius: 99px; background: var(--surface-2); margin: 16px 0 12px; position: relative; overflow: hidden; }
+.meta .barra i { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(135deg, rgba(139,180,255,.5) 0 6px, rgba(139,180,255,.2) 6px 12px); border-radius: inherit; }
+.estado { font: 600 12px var(--body); color: var(--aviso); }
+.duas { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+.caixa { background: var(--surface); border: 1px solid var(--line); border-radius: var(--raio); padding: 26px; }
+.caixa h3 { font-size: 24px; margin-bottom: 14px; }
+.caixa ul, .caixa ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--soft); }
+.caixa .ressalva { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+
+/* Negócio */
+.unidade { padding: 22px 26px; border-radius: var(--raio); background: linear-gradient(180deg, rgba(76,141,255,.1), var(--surface)); border: 1px solid rgba(76,141,255,.35); margin-bottom: 18px; }
+.unidade p { color: var(--soft); max-width: 78ch; }
+.unidade b { color: var(--text); }
+.indic { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+.indic > div { padding: 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.indic b { font: 700 18px var(--display); display: block; }
+.indic small { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+.indic em { display: inline-block; margin-top: 10px; font: 600 11px var(--mono); font-style: normal; color: var(--aviso); text-transform: uppercase; letter-spacing: .06em; }
+.atores { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; margin-top: 18px; }
+.atores article { padding: 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.atores h3 { font-size: 17px; margin-bottom: 8px; }
+.atores p { font-size: 14px; color: var(--muted); }
+
+/* Riscos */
+.riscos { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+.riscos article { padding: 22px; border-radius: var(--raio); background: var(--surface); border: 1px solid var(--line); }
+.riscos h3 { font-size: 19px; margin-bottom: 8px; }
+.riscos p { font-size: 14.5px; color: var(--muted); }
+.riscos p + p { margin-top: 10px; color: var(--soft); }
+.riscos b { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--azul-2); display: block; margin-bottom: 4px; }
+
+/* Roadmap */
+.roadmap { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.etapa { border-radius: 24px; padding: 32px; border: 1px solid var(--line); background: var(--surface); }
+.etapa.atual { border-color: rgba(76,141,255,.4); background: linear-gradient(180deg, rgba(76,141,255,.1), var(--surface) 60%); }
+.etapa-tag { font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--azul-2); margin-bottom: 12px; }
+.etapa h3 { font-size: 30px; margin-bottom: 18px; }
+.etapa ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--soft); }
+.etapa p { color: var(--soft); }
+.fora { margin-top: 22px; font-size: 14px; padding-top: 18px; border-top: 1px solid var(--line); }
+.fora b { color: var(--text); }
+.degraus { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-top: 22px; counter-reset: d; list-style: none; padding: 0; }
+.degraus li { counter-increment: d; padding: 16px 16px 18px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; color: var(--soft); }
+.degraus li::before { content: counter(d, decimal-leading-zero); display: block; font: 600 12px var(--mono); color: var(--azul-2); margin-bottom: 8px; }
+
+/* Tabela definido x validar */
+.tabela { border-radius: var(--raio); overflow: hidden; border: 1px solid var(--line); }
+.tabela .linha { display: grid; grid-template-columns: 1fr 1fr; }
+.tabela .linha + .linha { border-top: 1px solid var(--line); }
+.tabela .linha > div { padding: 14px 20px; font-size: 15px; background: var(--surface); color: var(--soft); }
+.tabela .linha > div + div { border-left: 1px solid var(--line); }
+.tabela .cab > div { background: var(--surface-2); font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--text); }
+.tabela .cab > div:first-child { color: var(--ok); }
+.tabela .cab > div:last-child { color: var(--aviso); }
+
+.essencia { margin-top: 56px; padding: clamp(26px,4vw,48px); border-radius: 24px; background: linear-gradient(135deg, rgba(76,141,255,.16), rgba(52,211,153,.06)), var(--surface); border: 1px solid var(--line-2); }
+.essencia p:first-child { font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--azul-2); margin-bottom: 14px; }
+.essencia p:last-child { font: 700 clamp(22px,2.8vw,34px)/1.25 var(--display); letter-spacing: -.015em; max-width: 30ch; }
+
+.rodape { padding: 48px var(--gutter) 40px; border-top: 1px solid var(--line); max-width: 1320px; margin: 0 auto; display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; align-items: end; }
+.rodape p { font-size: 14px; color: var(--muted); }
+.rodape b { color: var(--text); }
+.rodape-nota { font: 500 12px var(--mono); max-width: 46ch; }
+
+.js-on [data-reveal] { opacity: 0; transform: translateY(26px); transition: opacity .8s cubic-bezier(.2,.8,.2,1), transform .8s cubic-bezier(.2,.8,.2,1); }
+.js-on [data-reveal].visto { opacity: 1; transform: none; }
+
+/* SVG mapa */
+.pin { cursor: pointer; }
+.pin rect { transition: stroke .2s, fill .2s; }
+.pin:hover rect { fill: #1d2b4f; }
+.pin:focus-visible { outline: none; }
+.pin:focus-visible rect { stroke: var(--azul-2); stroke-width: 2.5; }
+.pulso { transform-box: fill-box; transform-origin: center; animation: pulso 2.4s ease-out infinite; }
+@keyframes pulso { from { transform: scale(.6); opacity: .8; } to { transform: scale(2.2); opacity: 0; } }
+
+@media (max-width: 1100px) {
+  .app-grid { grid-template-columns: 1fr; }
+  .detalhe { grid-template-columns: 1fr 1fr; }
+  .detalhe > :first-child { grid-column: 1 / -1; }
+  .atores { grid-template-columns: repeat(3,1fr); }
+  .indic { grid-template-columns: repeat(2,1fr); }
+  .hero { grid-template-columns: 1fr; padding-top: 120px; min-height: 0; }
+}
+@media (max-width: 820px) {
+  .nav nav { display: none; }
+  .grid3, .metas, .riscos, .roadmap, .duas, .passos, .dificuldades { grid-template-columns: 1fr; }
+  .detalhe { grid-template-columns: 1fr; }
+  .degraus { grid-template-columns: 1fr 1fr; }
+  .atores { grid-template-columns: 1fr 1fr; }
+  .tabela .linha { grid-template-columns: 1fr; }
+  .tabela .linha > div + div { border-left: 0; border-top: 1px dashed var(--line); }
+  .tabela .cab > div:last-child { display: none; }
+}
+@media (max-width: 480px) {
+  .indic, .atores, .degraus { grid-template-columns: 1fr; }
+  .filtros { grid-template-columns: 1fr; }
+  .ficha { grid-template-columns: 1fr; gap: 2px; }
+  .ficha dd { margin-bottom: 8px; }
+  .hero-stats dd { font-size: 26px; }
+  .nav .btn-sm { padding: 9px 12px; }
+}
+
+.planos { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+.planos h3 { font-size: 24px; }
+.regra { margin-top: 16px; color: var(--soft); max-width: 80ch; font-size: 15px; }
+.regra b { color: var(--text); }
+.calc { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; margin-top: 40px; padding: 26px; border-radius: 24px; background: var(--surface); border: 1px solid var(--line-2); }
+.presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin-bottom: 14px; font-size: 14px; color: var(--soft); }
+.slider output { font: 600 14px var(--mono); color: var(--text); }
+.slider input { grid-column: 1 / -1; width: 100%; accent-color: var(--azul); }
+.calc-out { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+.res { padding: 16px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.res small { display: block; font: 500 11px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+.res b { font: 800 28px/1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.res.destaque { grid-column: 1 / -1; border-color: rgba(76,141,255,.4); background: rgba(76,141,255,.1); }
+.res.destaque b { font-size: 40px; color: var(--azul-2); }
+.res b.bom { color: var(--ok); } .res b.medio { color: var(--aviso); } .res b.ruim { color: var(--erro); }
+.calc-nota { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+@media (max-width: 1100px) { .metas { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 820px) { .planos, .calc { grid-template-columns: 1fr; } .metas { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .calc { padding: 18px; } .res b { font-size: 24px; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation: none !important; }
+  .cartao:hover, .btn:hover { transform: none; }
+}
+  
+/* ===== v3: estágio, jornada, pilares, mapa real ===== */
+.st { display: inline-block; font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
+.st.dev { background: rgba(52,211,153,.14); color: var(--ok); }
+.st.hip { background: rgba(245,184,61,.14); color: var(--aviso); }
+.st.val { background: rgba(76,141,255,.16); color: var(--azul-2); }
+.st.comp { background: rgba(242,84,91,.14); color: #ff9aa0; }
+.st.fut { background: rgba(167,139,250,.16); color: #c4b5fd; }
+.legenda-st { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+
+.ponte { display: block; width: 100%; height: 34px; color: var(--line-2); margin-top: 28px; }
+.ponte-sec { max-width: 1320px; margin: 0 auto; padding: 0 var(--gutter); }
+
+.estagio { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; }
+.estagio article { padding: 20px; border-radius: var(--raio); background: var(--surface); border: 1px solid var(--line); }
+.estagio h3 { font-size: 16px; margin: 10px 0 12px; font-family: var(--body); letter-spacing: 0; font-weight: 600; }
+.estagio ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 14px; color: var(--soft); }
+
+.tl { display: grid; grid-template-columns: repeat(5,1fr); gap: 10px; position: relative; }
+.tl::before { content: ''; position: absolute; left: 4%; right: 4%; top: 22px; height: 2px; background: var(--line-2); z-index: 0; }
+.ato-btn { position: relative; z-index: 1; text-align: left; padding: 14px 14px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); color: var(--text); cursor: pointer; font: 500 14px var(--body); display: grid; gap: 6px; transition: border-color .2s, background .2s, transform .15s; }
+.ato-btn:hover { border-color: var(--line-2); transform: translateY(-2px); }
+.ato-btn[aria-selected="true"] { border-color: var(--azul); background: linear-gradient(180deg, rgba(76,141,255,.14), var(--surface)); }
+.ato-btn .st { justify-self: start; }
+.ato-btn .n { font: 700 12px var(--mono); color: var(--azul-2); letter-spacing: .08em; }
+.ato-btn b { font: 700 16px/1.15 var(--display); }
+.ato-painel { margin-top: 18px; padding: clamp(22px,3vw,36px); border-radius: 24px; background: var(--surface); border: 1px solid var(--line-2); }
+.ato-painel h3 { font-size: clamp(24px,3vw,34px); margin-bottom: 6px; }
+.ato-painel .doc { font: 500 13px var(--mono); color: var(--muted); margin-bottom: 20px; }
+.ato-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
+.ato-grid > div { min-width: 0; }
+.ato-grid h4 { margin: 0 0 8px; font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--azul-2); }
+.ato-grid p, .ato-grid li { color: var(--soft); font-size: 15px; }
+.ato-grid ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.ato-grid .largo { grid-column: 1 / -1; }
+.trio { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+.trio > div { padding: 14px; border-radius: 12px; background: var(--surface-2); font-size: 14px; color: var(--soft); }
+.trio b { display: block; color: var(--text); margin-bottom: 4px; }
+.pendente { margin-top: 18px; padding: 12px 16px; border-radius: 12px; font-size: 14px; color: #f6dfae; background: rgba(245,184,61,.08); border: 1px solid rgba(245,184,61,.28); }
+.ato-nav { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+
+.pilar-cab { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; border-radius: var(--raio); overflow: hidden; }
+.tbl-wrap { overflow-x: auto; border-radius: var(--raio); border: 1px solid var(--line); margin-top: 16px; }
+.tbl th, .tbl td { text-align: left; padding: 12px 14px; vertical-align: top; border-bottom: 1px solid var(--line); background: var(--surface); color: var(--soft); }
+.tbl th { background: var(--surface-2); font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--text); white-space: nowrap; }
+.tbl td:first-child { color: var(--text); font-weight: 600; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl td.num, .tbl th.num { font-family: var(--mono); white-space: nowrap; }
+.tbl.min { min-width: 560px; }
+details.det { margin-top: 16px; border-radius: var(--raio); border: 1px solid var(--line); background: var(--surface); }
+details.det > summary { cursor: pointer; padding: 16px 20px; font: 600 15px var(--body); list-style: none; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+details.det > summary::-webkit-details-marker { display: none; }
+details.det > summary::after { content: '+'; font: 600 20px var(--mono); color: var(--azul-2); }
+details.det[open] > summary::after { content: '−'; }
+details.det .corpo { padding: 0 20px 20px; color: var(--soft); font-size: 15px; }
+details.det .corpo ul, details.det .corpo ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+
+.tres { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+.quatro { display: grid; grid-template-columns: repeat(2,1fr); gap: 16px; }
+.cen h3 { font-size: 22px; margin: 8px 0 12px; }
+.cen dl { margin: 0; display: grid; gap: 10px; }
+.cen dt { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--azul-2); margin-bottom: 2px; }
+.cen dd { margin: 0; font-size: 14.5px; color: var(--soft); }
+.grafico { margin-top: 16px; padding: 20px; border-radius: var(--raio); background: var(--surface); border: 1px solid var(--line); }
+.grafico svg { max-width: 760px; margin: 0 auto; width: 100%; height: auto; display: block; }
+.grafico figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.grafico { margin-left: 0; margin-right: 0; }
+
+.regua { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; }
+.regua article { padding: 20px; border-radius: var(--raio); background: var(--surface); border: 1px solid var(--line); }
+.regua .letra { font: 800 44px/1 var(--display); color: var(--azul-2); }
+.regua .letra small { display: block; font: 500 11px var(--mono); color: var(--muted); letter-spacing: .06em; margin-top: 6px; text-transform: uppercase; }
+.regua dl { margin: 14px 0 0; display: grid; gap: 10px; font-size: 13.5px; color: var(--soft); }
+.regua dt { font: 500 11px var(--mono); text-transform: uppercase; color: var(--muted); letter-spacing: .06em; }
+.regua dd { margin: 2px 0 0; }
+.regua .alerta { border-color: rgba(245,184,61,.4); }
+
+.lei .ln { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; }
+.lei h4 { margin: 0 0 4px; font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--azul-2); }
+.lei p { font-size: 14.5px; }
+
+.trac { display: grid; gap: 12px; margin-top: 4px; }
+.trac article { display: grid; grid-template-columns: 56px 1fr; gap: 6px 18px; padding: 22px; border-radius: var(--raio); background: var(--surface); border: 1px solid var(--line); }
+.trac .no { font: 800 36px/1 var(--display); color: var(--azul-2); }
+.trac h3 { font-size: 21px; margin-bottom: 8px; }
+.trac p { color: var(--soft); font-size: 15px; }
+.trac ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+.trac ol b { font: 600 12px var(--mono); color: var(--azul-2); margin-right: 8px; }
+
+/* busca e mapa real */
+.busca { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.busca .campo-l { margin: 0; }
+.busca-res { margin-top: 10px; }
+.busca-res .lote { grid-template-columns: 1fr; }
+#mapa-real { width: 100%; height: 480px; background: #0b1426; }
+#mapa-real[hidden], #mapa-app[hidden] { display: none; }
+.mapa-nota { padding: 10px 16px; font: 500 12px var(--mono); color: var(--muted); border-bottom: 1px solid var(--line); }
+.mapa-nota b { color: var(--aviso); font-weight: 600; }
+.leaflet-container { font-family: var(--body); background: #0b1426; }
+.leaflet-tile-pane { filter: none; }
+.leaflet-control-attribution { background: rgba(10,15,30,.75) !important; color: var(--muted) !important; }
+.leaflet-control-attribution a { color: var(--azul-2) !important; }
+.lpin { position: absolute; left: 0; top: 0; width: max-content; transform: translate(-50%, -100%); white-space: nowrap; padding: 4px 9px; border-radius: 9px; font: 600 12px var(--mono); color: var(--text); background: #0f1a33; border: 1.5px dashed #b49cff; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+.lpin.sel { background: #1b3a7a; border: 2px solid var(--azul); }
+.lpin.fora { opacity: .6; }
+.selo.d { background: rgba(167,139,250,.16); color: #c4b5fd; }
+.dica-mapa { font-size: 13px; color: var(--muted); padding: 10px 16px; border-top: 1px solid var(--line); }
+.nota-doc { margin-top: 16px; font-size: 14px; color: var(--muted); max-width: 80ch; }
+.nota-doc b { color: var(--text); }
+
+@media (max-width: 1100px) {
+  .estagio, .regua { grid-template-columns: repeat(2,1fr); }
+  .tl { grid-template-columns: repeat(3,1fr); }
+  .tl::before { display: none; }
+  .tres { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 820px) {
+  .ato-grid, .lei .ln, .quatro, .tres, .trio { grid-template-columns: 1fr; }
+  .tl { grid-template-columns: 1fr 1fr; }
+  #mapa-real { height: 380px; }
+}
+@media (max-width: 560px) {
+  .estagio, .regua, .tl { grid-template-columns: 1fr; }
+  .trac article { grid-template-columns: 1fr; }
+  .busca { grid-template-columns: 1fr; }
+}
+
+.sub-t { font-size: 22px; margin: 40px 0 0; }
+
+  </style>
+</head>
+<body>
+  <a class="pular" href="#app">Pular para o protótipo</a>
+
+  <header class="nav" id="topo">
+    <a class="marca" href="#topo" aria-label="Protótipo Safepark, início"><span class="marca-p" aria-hidden="true">PS</span> Protótipo Safepark</a>
+    <nav aria-label="Seções">
+      <a href="#problema">Problema</a>
+      <a href="#app">Protótipo</a>
+      <a href="#jornada">Jornada</a>
+      <a href="#negocio">Negócio</a>
+      <a href="#estagio">Estágio</a>
+    </nav>
+    <a class="btn btn-sm" href="#app">Testar</a>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero" aria-labelledby="h1">
+      <div>
+        <p class="hero-kicker">Lente 8 · Estacionar para Não Dirigir · Centro do Recife</p>
+        <h1 id="h1">Decida onde deixar o carro <em>antes</em> de sair de casa.</h1>
+        <p class="lead">Reunimos em um só lugar onde estacionar, quanto custa, até que horas funciona e que condições valem para a sua permanência. A plataforma informa e organiza; não cria vagas e não garante disponibilidade em tempo real.</p>
+        <div class="cta">
+          <a class="btn" href="#app">Testar o protótipo</a>
+          <a class="btn btn-ghost" href="#jornada">Ver a Jornada de Inovação</a>
+        </div>
+        <dl class="hero-stats">
+          <div><dt>Zona Azul no Centro</dt><dd>3.500+<small>vagas (contexto do problema)</small></dd></div>
+          <div><dt>Validação planejada</dt><dd>25<small>conversas: 15 motoristas e 10 donos</small></dd></div>
+          <div><dt>Equilíbrio (hipótese)</dt><dd>10 parceiros<small>pagando R$ 120 por mês</small></dd></div>
+        </dl>
+      </div>
+      <div>
+        <div class="hero-mapa"><svg id="mapa-hero" viewBox="0 0 800 560" role="img" aria-label="Mapa esquemático do Centro do Recife com exemplos demonstrativos de estacionamentos"></svg></div>
+        <p class="hero-nota"><span aria-hidden="true">●</span> Mapa esquemático. Estacionamentos e preços são exemplos demonstrativos.</p>
+      </div>
+    </section>
+    <div class="ponte-sec" aria-hidden="true"><svg class="ponte" viewBox="0 0 1200 34" preserveAspectRatio="none"><path d="M0 28 H1200" stroke="currentColor" stroke-width="1.5" fill="none"/><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M120 28 Q 200 -6 280 28"/><path d="M280 28 Q 360 -6 440 28"/><path d="M440 28 Q 520 -6 600 28"/><path d="M760 28 Q 840 -6 920 28"/><path d="M920 28 Q 1000 -6 1080 28"/></g></svg></div>
+
+    <!-- PROBLEMA -->
+    <section class="secao" id="problema" aria-labelledby="t-problema">
+      <div class="secao-cab" data-reveal>
+        <p class="eyebrow">O problema</p>
+        <h2 id="t-problema">Chegar ao Centro é uma etapa. Descobrir onde estacionar é outra.</h2>
+        <p class="sub">O problema não é só o número de vagas. É a falta de informação antecipada sobre localização, preço, horário e condições de uso.</p>
+      </div>
+      <div class="grid3">
+        <article class="cartao" data-reveal>
+          <p class="num">3.500+</p>
+          <p>vagas de Zona Azul no Centro do Recife, segundo o material do projeto. Ajuda a dimensionar o cenário, mas não mede sozinha quem está procurando vaga.</p>
+        </article>
+        <article class="cartao" data-reveal>
+          <span class="tag">Hipótese a investigar</span>
+          <p class="num tom">?</p>
+          <p>Quantos veículos circulam a mais por estarem à procura de estacionamento. O TomTom Traffic Index 2025 contextualiza o congestionamento, mas não responde isso.</p>
+        </article>
+        <article class="cartao" data-reveal>
+          <p class="num">1 vs. todos</p>
+          <p>A necessidade de estacionar rápido, perto e com previsibilidade convive com um recurso limitado: vagas e ruas precisam manter rotatividade para o interesse coletivo.</p>
+        </article>
+      </div>
+      <ul class="dificuldades" data-reveal>
+        <li>O motorista nem sempre sabe quais estacionamentos existem perto do destino.</li>
+        <li>Falta clareza sobre preço, horário e condições de permanência.</li>
+        <li>A informação fica espalhada e é difícil de comparar.</li>
+        <li>A pessoa só descobre que a opção não serve depois de chegar.</li>
+      </ul>
+      <blockquote class="historia" data-reveal>
+        <p>Como podemos organizar melhor as informações sobre estacionamento para que as pessoas percam menos tempo procurando um lugar para deixar o carro?</p>
+        <cite>Pergunta que orienta o projeto</cite>
+      </blockquote>
+    </section>
+
+    <!-- COMO FUNCIONA -->
+    <section class="secao" id="como" aria-labelledby="t-como">
+      <div class="secao-cab" data-reveal>
+        <p class="eyebrow">Como funciona para o usuário</p>
+        <h2 id="t-como">Planejar antes, comparar com calma, decidir.</h2>
+        <p class="sub">Público inicial: estudantes e trabalhadores que vão de carro ao Centro do Recife.</p>
+      </div>
+      <ol class="passos">
+        <li data-reveal><span>1</span><h3>Acessa antes de sair</h3><p>Abre a plataforma em casa, ou enquanto planeja o deslocamento.</p></li>
+        <li data-reveal><span>2</span><h3>Informa o destino</h3><p>Busca por endereço, estabelecimento ou ponto de referência, ou usa um atalho.</p></li>
+        <li data-reveal><span>3</span><h3>Vê mapa e lista</h3><p>Os estacionamentos cadastrados aparecem nos dois formatos.</p></li>
+        <li data-reveal><span>4</span><h3>Compara</h3><p>Localização, preço para o tempo de permanência, horário e condições.</p></li>
+        <li data-reveal><span>5</span><h3>Escolhe</h3><p>Fica com a alternativa que combina com trajeto, orçamento e tempo.</p></li>
+        <li data-reveal><span>6</span><h3>Devolve a experiência</h3><p>Informa se encontrou dado incorreto ou se a ferramenta ajudou.</p></li>
+      </ol>
+      <p class="passos-nota" data-reveal><b>O que a plataforma não faz:</b> não cria vagas, não fiscaliza estacionamentos e não garante disponibilidade física. Estar cadastrado não significa ter vaga naquele instante.</p>
+    </section>
+
+    <!-- PROTÓTIPO -->
+    <section class="secao app" id="app" aria-labelledby="t-app">
+      <div class="secao-cab" data-reveal>
+        <p class="eyebrow">Protótipo do MVP</p>
+        <h2 id="t-app">Experimente comparar.</h2>
+        <p class="sub">Busque um destino, diga a que horas chega e por quanto tempo fica. O preço total e o horário de funcionamento são calculados para a sua permanência.</p>
+      </div>
+
+      <div class="aviso" role="note">
+        <span><strong>Exemplos demonstrativos.</strong> Nomes, endereços, preços, horários e posições dos estacionamentos abaixo são fictícios, só para mostrar como a ferramenta funciona. Nenhum é um estacionamento real, e nenhum recebeu selo de verificação.</span>
+      </div>
+      <div class="aviso azul" role="note">
+        <span><strong>Cadastrado não é vaga livre.</strong> A plataforma informa e organiza. Ela só poderá informar disponibilidade quando existir uma integração funcional e autorizada.</span>
+      </div>
+
+      <div class="app-grid">
+        <div class="mapa">
+          <p class="mapa-nota" id="mapa-nota" role="status">Carregando o mapa…</p>
+          <div id="mapa-real" hidden role="group" aria-label="Mapa do Centro do Recife (OpenStreetMap) com marcadores demonstrativos"></div>
+          <svg id="mapa-app" viewBox="0 0 800 560" role="group" aria-label="Mapa esquemático do Centro do Recife. Cada marcador é um exemplo demonstrativo."></svg>
+          <p class="mapa-legenda"><span><i style="background:var(--azul);border-radius:50%"></i>Destino</span><span><i style="background:#b49cff"></i>Exemplo demonstrativo</span><span>Preço no marcador = total para a permanência escolhida</span></p>
+          <p class="dica-mapa">No mapa real, os marcadores ficam em posições ilustrativas ao redor do destino. A localização do destino vem do OpenStreetMap; a dos estacionamentos, não.</p>
+        </div>
+
+        <div class="painel">
+          <div>
+            <form class="busca" id="form-busca" role="search">
+              <label class="campo-l" for="busca">Para onde você vai?
+                <input type="text" id="busca" name="busca" placeholder="Endereço, estabelecimento ou ponto de referência" autocomplete="off">
+              </label>
+              <button class="btn btn-sm" type="submit">Buscar</button>
+            </form>
+            <p class="dica" id="busca-msg" role="status" aria-live="polite" style="margin-top:8px">Busca no Centro do Recife, pelo OpenStreetMap.</p>
+            <ul class="lista busca-res" id="busca-res"></ul>
+          </div>
+          <fieldset>
+            <legend>Atalhos de destino</legend>
+            <div id="botoes-destino" class="destino-lista"></div>
+          </fieldset>
+          <div>
+            <div class="filtros">
+              <label>Chego às<select id="f-chegada"></select></label>
+              <label>Fico por<select id="f-duracao"></select></label>
+              <label>Ordenar por<select id="f-ordem"><option value="custo">Menor custo</option><option value="dist">Menor distância</option></select></label>
+            </div>
+            <label class="check"><input type="checkbox" id="f-verif"> Mostrar só informação verificada</label>
+          </div>
+          <div>
+            <p class="rotulo" id="lista-rotulo">Estacionamentos</p>
+            <ol class="lista" id="lista" aria-live="polite"></ol>
+            <p class="dica" style="margin-top:12px">A ordem usa só preço, distância e horário. Estacionamento pago não ganha posição melhor, e patrocínio seria identificado como tal.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="legenda-st" aria-label="Classificação das informações">
+        <span class="selo v">Informação verificada · dado conferido, com fonte e data</span>
+        <span class="selo n">Informação não confirmada · sem confirmação suficiente</span>
+        <span class="selo d">Exemplo demonstrativo · dado fictício</span>
+      </div>
+
+      <div class="detalhe">
+        <div id="ficha" aria-live="polite"></div>
+        <form class="form" id="form-erro">
+          <p class="rotulo">Informar um erro</p>
+          <label class="campo-l">Qual informação está errada?
+            <select id="erro-campo"><option>Preço</option><option>Horário</option><option>Endereço</option><option>Condições de uso</option><option>Outro</option></select>
+          </label>
+          <label class="campo-l">O que você encontrou?
+            <textarea id="erro-txt" placeholder="Ex.: o preço da primeira hora mudou"></textarea>
+          </label>
+          <button class="btn btn-sm" type="submit">Enviar relato</button>
+          <p class="toast" id="toast" role="status" aria-live="polite"></p>
+          <ul class="relatos" id="relatos" aria-label="Relatos enviados nesta sessão"></ul>
+        </form>
+        <div>
+          <p class="rotulo">Isso ajudou na sua decisão?</p>
+          <p class="dica">No teste real, essa resposta ajuda a medir a utilidade das informações.</p>
+          <div class="votos" role="group" aria-label="Avaliação">
+            <button class="voto" type="button" data-v="sim" aria-pressed="false">Ajudou</button>
+            <button class="voto" type="button" data-v="parte" aria-pressed="false">Ajudou em parte</button>
+            <button class="voto" type="button" data-v="nao" aria-pressed="false">Não ajudou</button>
+          </div>
+          <p class="dica" id="voto-txt">Sem resposta ainda.</p>
+          <p class="dica" style="margin-top:14px">Neste protótipo, relatos e respostas ficam só na sua tela. No piloto, entrariam na auditoria semanal.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VALIDAÇÃO -->
+    <section class="secao" id="validacao" aria-labelledby="t-val">
+      <div class="secao-cab" data-reveal>
+        <p class="eyebrow">Como testar se faz sentido</p>
+        <h2 id="t-val">Antes de construir mais, descobrir se o problema é real e se alguém paga.</h2>
+        <p class="sub">Os números abaixo são metas de aprendizagem, não resultados. A conclusão só vem depois das entrevistas e do registro das evidências.</p>
+      </div>
+      <div class="metas">
+        <article class="cartao meta" data-reveal>
+          <p class="num">10<small>de 15</small></p>
+          <div class="barra" aria-hidden="true"><i style="width:0"></i></div>
+          <p>relatam dificuldade frequente para estacionar.</p>
+          <p class="estado">Meta · aguardando entrevistas</p>
+        </article>
+        <article class="cartao meta" data-reveal>
+          <p class="num">9<small>de 15</small></p>
+          <div class="barra" aria-hidden="true"><i style="width:0"></i></div>
+          <p>consideram o protótipo útil.</p>
+          <p class="estado">Meta · aguardando entrevistas</p>
+        </article>
+        <article class="cartao meta" data-reveal>
+          <p class="num">9<small>de 15</small></p>
+          <div class="barra" aria-hidden="true"><i style="width:0"></i></div>
+          <p>afirmam que usariam a ferramenta em alguma situação real.</p>
+          <p class="estado">Meta · aguardando entrevistas</p>
+        </article>
+        <article class="cartao meta" data-reveal>
+          <p class="num">3<small>de 10 donos</small></p>
+          <div class="barra" aria-hidden="true"><i style="width:0"></i></div>
+          <p>de estacionamento aceitam um piloto pago. Elogio não conta como compra.</p>
+          <p class="estado">Meta · aguardando entrevistas</p>
+        </article>
+      </div>
+      <div class="duas">
+        <div class="caixa" data-reveal>
+          <h3>O teste proposto</h3>
+          <ol>
+            <li>Conversar com 15 estudantes e trabalhadores que costumam ir de carro ao Centro.</li>
+            <li>Entrevistar 10 donos de estacionamento no Centro: como divulgam hoje, quanto investem e se pagariam mensalidade ou prefeririam pagar por cliente recebido.</li>
+            <li>Mostrar o protótipo e observar se conseguem comparar opções.</li>
+            <li>Investigar se localização, preço e horário bastam ou se falta algum dado.</li>
+            <li>Registrar dúvidas, erros, sugestões e sinais de intenção de uso.</li>
+          </ol>
+        </div>
+        <div class="caixa" data-reveal>
+          <h3>O que fazer com o resultado</h3>
+          <ul>
+            <li><b>Ampliar</b> o teste, se a utilidade aparecer e os dados forem confiáveis.</li>
+            <li><b>Mudar</b> a proposta, se a dor existir mas a solução não encaixar.</li>
+            <li><b>Interromper</b> a ideia atual, se o problema não for frequente ou ninguém aceitar pagar, antes de investir mais.</li>
+          </ul>
+          <p class="ressalva">É esse limite de perda que torna a aposta pequena: aprender primeiro, gastar depois.</p>
+        </div>
+      </div>
+      <details class="det" data-reveal>
+        <summary>Roteiro das entrevistas com donos de estacionamento (Anexo B do Artefato V)</summary>
+        <div class="corpo"><ol>
+          <li>Como divulga hoje o estacionamento e quanto investe nisso?</li>
+          <li>Quais dificuldades comerciais enfrenta? Existem períodos de baixa ocupação?</li>
+          <li>Já usa mapas, redes sociais ou outras plataformas? O que funciona?</li>
+          <li>Pagaria uma mensalidade? Quanto? Ou prefere pagar por cliente recebido?</li>
+          <li>O que precisaria acontecer para a mensalidade valer a pena?</li>
+          <li>Aceitaria participar de um piloto pago de 30 dias?</li>
+        </ol></div>
+      </details>
+    </section>
+    <!-- ESTÁGIO -->
+    <section class="secao" id="estagio" aria-labelledby="t-estagio" style="padding-top:clamp(48px,7vw,90px)">
+      <div class="secao-cab" data-reveal>
+        <p class="eyebrow">Transparência · Onde o projeto está</p>
+        <h2 id="t-estagio">O que já foi feito, o que é hipótese e o que falta provar.</h2>
+        <p class="sub">Metas de entrevistas não são resultados. Estimativas não são valores comprovados. Hipóteses comerciais não são contratos. Funcionalidades futuras não existem ainda.</p>
+      </div>
+      <div class="estagio" data-reveal>
+        <article><span class="st dev">Desenvolvido</span><h3>Já existe</h3>
+          <ul><li>Protótipo demonstrativo do MVP: busca, mapa, comparação, ficha e relato de erro</li><li>Artefatos I a V entregues (o V em versão revisada)</li><li>Memória de cálculo do modelo econômico</li></ul></article>
+        <article><span class="st hip">Hipótese</span><h3>Definido, sem prova</h3>
+          <ul><li>Assinatura mensal de R$ 120 (planos de R$ 69 a R$ 180)</li><li>Margem de R$ 84, CAC de R$ 192 e permanência de 10 meses</li><li>Ticket de R$ 18 e margem de 60% do estacionamento</li><li>Cerca de 60 estacionamentos abordáveis no Centro</li></ul></article>
+        <article><span class="st val">Em validação</span><h3>Em andamento</h3>
+          <ul><li>Revisão do Artefato V após a devolutiva</li><li>Roteiro de entrevistas com donos pronto, ainda não aplicado</li></ul></article>
+        <article><span class="st comp">A comprovar</span><h3>Ainda sem dado de campo</h3>
+          <ul><li>10 de 15 relatam dificuldade frequente</li><li>9 de 15 acham o protótipo útil</li><li>3 de 10 donos aceitam piloto pago</li><li>Dados com ao menos 90% de acerto</li><li>Permanência e CAC reais</li></ul></article>
+        <article><span class="st fut">Possibilidade futura</span><h3>Não existe ainda</h3>
+          <ul><li>Vagas em tempo real, com fonte autorizada</li><li>Integração com sistemas dos operadores</li><li>Reserva ou pagamento</li><li>Expansão para outras regiões</li><li>Reflexão sobre alternativas ao carro, como complemento</li></ul></article>
+      </div>
+    </section>
+
+    <!-- JORNADA -->
+    <section class="secao" id="jornada" aria-labelledby="t-jor">
+      <div class="secao-cab" data-reveal>
+        <p class="eyebrow">Jornada de Inovação</p>
+        <h2 id="t-jor">Da tensão à tese econômico-estratégica.</h2>
+        <p class="sub">O Lente 8 não é só um protótipo. Ele nasce de uma jornada em cinco atos, cada um respondendo ao anterior. Escolha um ato para ver o que foi decidido, de onde vem a informação e o que ainda falta.</p>
+      </div>
+      <div class="tl" role="tablist" aria-label="Atos da Jornada de Inovação" id="tl" data-reveal></div>
+      <div class="ato-painel" id="ato-painel" role="tabpanel" aria-live="polite" tabindex="0"></div>
+      <p class="nota-doc"><b>Sobre as fontes:</b> os Artefatos I a IV não foram fornecidos nesta atualização. O conteúdo dos Atos I a IV vem do documento de apresentação do projeto e do que o Artefato V registra sobre cada um deles. Onde o texto original do artefato é necessário, isso está indicado.</p>
+    </section>
+
+    <!-- NEGÓCIO -->
+    <section class="secao" id="negocio" aria-labelledby="t-p1">
+      <div class="secao-cab" data-reveal>
+        <p class="eyebrow">Modelo de negócio</p>
+        <div class="pilar-cab"><h2 id="t-p1">O motorista consulta de graça. O estacionamento paga para ser encontrado.</h2></div>
+        <p class="sub"><span class="st hip">Hipótese</span> Todos os valores desta seção são hipóteses. Ainda não há contrato, cotação fechada nem entrevista com donos de estacionamento. Cada número mostra de onde veio e como será testado.</p>
+      </div>
+      <div class="tres" data-reveal>
+        <article class="cartao"><h3>Quem recebe valor</h3><p>O motorista, que ganha tempo e previsibilidade, e o estacionamento, que é encontrado por quem já procura vaga.</p></article>
+        <article class="cartao"><h3>Quem paga</h3><p>O dono do estacionamento, por assinatura mensal. O motorista consulta de graça.</p></article>
+        <article class="cartao"><h3>Por que pagaria</h3><p>Mapas e redes sociais já mostram estacionamentos. O que se vende é informação verificada, atualização periódica e um resumo mensal de quantas vezes o estabelecimento foi consultado.</p></article>
+      </div>
+      <div class="unidade" style="margin-top:18px" data-reveal>
+        <p class="rotulo">Unidade econômica</p>
+        <p><b>Um estacionamento atendido durante um mês.</b> Ter uma hipótese de assinatura não comprova o negócio. Ele só se sustenta se a economia da unidade funcionar e se a escala não aumentar o prejuízo. A premissa mais frágil é saber se os donos realmente pagam.</p>
+      </div>
+
+      <div class="planos" style="margin-top:28px" data-reveal>
+        <article class="cartao"><span class="st hip">Hipótese</span><h3 style="margin-top:12px">Básico · R$ 69</h3><p>Cadastro verificado com localização, preço e horário.</p></article>
+        <article class="cartao"><span class="st hip">Hipótese · plano-base</span><h3 style="margin-top:12px">Profissional · R$ 120</h3><p>Perfil completo com condições e planos mensais, atualização periódica e resumo mensal de consultas.</p></article>
+        <article class="cartao"><span class="st hip">Hipótese</span><h3 style="margin-top:12px">Destaque · R$ 180</h3><p>Tudo do Profissional, com fotos e condições especiais. É o teto de monetização.</p></article>
+      </div>
+      <p class="regra" data-reveal><b>Regra que não muda:</b> plano pago não altera a posição na comparação. Preço, distância e horário definem a ordem, e conteúdo patrocinado é identificado como tal. São valores para experimentar, não preços de mercado validados.</p>
+
+      <div class="calc" data-reveal>
+        <div class="calc-in">
+          <p class="rotulo">Simule os números</p>
+          <div class="presets" role="group" aria-label="Cenários">
+            <button type="button" class="voto" data-p="otimista" aria-pressed="false">Otimista</button>
+            <button type="button" class="voto" data-p="base" aria-pressed="true">Base</button>
+            <button type="button" class="voto" data-p="conservador" aria-pressed="false">Conservador</button>
+            <button type="button" class="voto" data-p="adverso" aria-pressed="false">Adverso</button>
+          </div>
+          <label class="slider">Receita mensal por parceiro<output id="o-rec"></output><input type="range" id="c-rec" min="60" max="200" step="1"></label>
+          <label class="slider">Custo variável por parceiro<output id="o-var"></output><input type="range" id="c-var" min="20" max="70" step="1"></label>
+          <label class="slider">CAC (custo para conquistar um parceiro)<output id="o-cac"></output><input type="range" id="c-cac" min="100" max="500" step="1"></label>
+          <label class="slider">Permanência média<output id="o-per"></output><input type="range" id="c-per" min="3" max="16" step="1"></label>
+          <label class="slider">Custos fixos por mês<output id="o-fix"></output><input type="range" id="c-fix" min="600" max="1500" step="10"></label>
+          <label class="check"><input type="checkbox" id="c-beta"> Reservar 10% da receita para experimentos (Modo Beta)</label>
+        </div>
+        <div class="calc-out" aria-live="polite">
+          <div class="res"><small>Margem de contribuição</small><b id="r-mar"></b></div>
+          <div class="res"><small>LTV</small><b id="r-ltv"></b></div>
+          <div class="res"><small>LTV / CAC</small><b id="r-lc"></b></div>
+          <div class="res"><small>Payback do CAC</small><b id="r-pay"></b></div>
+          <div class="res"><small>Churn mensal</small><b id="r-chu"></b></div>
+          <div class="res destaque"><small>Ponto de equilíbrio</small><b id="r-pe"></b></div>
+          <p class="calc-nota" id="r-nota"></p>
+        </div>
+      </div>
+      <p class="dica" style="margin-top:12px" data-reveal>Fórmulas: margem = receita − custo variável · LTV = margem × permanência · churn = 1 ÷ permanência · payback = CAC ÷ margem · equilíbrio = custos fixos ÷ margem.</p>
+
+      <details class="det">
+        <summary>Indicadores completos, o que decide o resultado e memória de cálculo</summary>
+        <div class="corpo">
+      <h3 class="sub-t">Indicadores do cenário base</h3>
+      <div class="tbl-wrap"><table class="tbl min">
+        <thead><tr><th>Indicador</th><th class="num">Valor (hipótese)</th><th>Como se chegou a ele</th></tr></thead>
+        <tbody>
+          <tr><td>Receita mensal por parceiro</td><td class="num">R$ 120</td><td>Plano Profissional; faixa testada de R$ 69 a R$ 180</td></tr>
+          <tr><td>Custo variável mensal</td><td class="num">R$ 36</td><td>1 h de conferência dos dados (R$ 20) + 30 min de atendimento (R$ 10) + R$ 6 de serviços de mapas</td></tr>
+          <tr><td>Margem de contribuição</td><td class="num">R$ 84 (70%)</td><td>120 − 36</td></tr>
+          <tr><td>CAC</td><td class="num">R$ 192</td><td>R$ 960 gastos para conquistar 5 de 25 estacionamentos abordados</td></tr>
+          <tr><td>Permanência média</td><td class="num">10 meses</td><td>Hipótese; será medida nas renovações</td></tr>
+          <tr><td>Churn mensal</td><td class="num">10%</td><td>1 ÷ 10 meses</td></tr>
+          <tr><td>LTV</td><td class="num">R$ 840</td><td>84 × 10 meses</td></tr>
+          <tr><td>LTV / CAC</td><td class="num">4,4</td><td>840 ÷ 192</td></tr>
+          <tr><td>Payback</td><td class="num">2,3 meses</td><td>192 ÷ 84</td></tr>
+          <tr><td>Custos fixos mensais</td><td class="num">R$ 800</td><td>Hospedagem 100 + mapas 100 + segurança e backup 50 + contabilidade 150 + divulgação para motoristas 200 + manutenção e coordenação 200</td></tr>
+          <tr><td>Ponto de equilíbrio</td><td class="num">10 parceiros</td><td>800 ÷ 84 = 9,5, arredondado para cima (12 com o Modo Beta)</td></tr>
+          <tr><td>Prazo para o equilíbrio</td><td class="num">Mês 7</td><td>2 parceiros novos por mês e churn de 10%</td></tr>
+          <tr><td>Teto de monetização</td><td class="num">R$ 180</td><td>Acima disso o parceiro precisaria de mais de 17 clientes novos por mês</td></tr>
+          <tr><td>Investimento inicial</td><td class="num">R$ 1.300</td><td>Piloto e validação (Pilar 3)</td></tr>
+          <tr><td>Capital de giro</td><td class="num">≈ R$ 4.900</td><td>Pico do saldo acumulado no cenário base, já com o CAC</td></tr>
+        </tbody></table></div>
+      <p class="nota-doc">As horas da equipe foram valorizadas a R$ 20, porque mesmo num projeto acadêmico esse trabalho tem custo econômico. O Artefato IV listou os itens de custo sem valores, então os R$ 800 fixos e os R$ 36 variáveis são estimativas, sem contar nada duas vezes. O acesso do motorista é gratuito: o gasto para atrair usuários está na divulgação fixa de R$ 200, não no CAC do parceiro.</p>
+
+      <div class="duas">
+        <div class="caixa">
+          <h3>O que o estacionamento ganha</h3>
+          <ul>
+            <li>Com ticket médio de R$ 18 e margem de 60%, cada cliente novo deixa <b>R$ 10,80</b>.</li>
+            <li>Para pagar R$ 120, o parceiro precisa de <b>12 clientes a mais por mês</b>. No teto de R$ 180, seriam 17.</li>
+            <li>Se o parceiro não perceber esses clientes, cancela. Por isso a pergunta entra em cada renovação.</li>
+          </ul>
+          <p class="ressalva">Ticket e margem também são hipóteses, a confirmar nas entrevistas com os donos.</p>
+        </div>
+        <div class="caixa">
+          <h3>O que decide o resultado</h3>
+          <ul>
+            <li><b>Preço, permanência e CAC</b> pesam mais. No cenário adverso o equilíbrio exigiria 134 parceiros, o que é inviável.</li>
+            <li>No conservador o CAC não se paga: o payback (6,7 meses) passa da permanência (6).</li>
+            <li>Condição de mercado: com 20% de conversão, são necessários ao menos 50 estacionamentos abordáveis no Centro. A hipótese é de cerca de 60, a confirmar no mapeamento.</li>
+          </ul>
+        </div>
+      </div>
+
+      <details class="det">
+        <summary>Memória de cálculo: premissas do Anexo A</summary>
+        <div class="corpo"><div class="tbl-wrap" style="margin-top:0"><table class="tbl min">
+          <thead><tr><th>Premissa</th><th class="num">Valor (hipótese)</th><th>Como validar</th></tr></thead>
+          <tbody>
+            <tr><td>Mensalidade</td><td class="num">R$ 120</td><td>Entrevistas e piloto pago</td></tr>
+            <tr><td>Valor da hora de trabalho</td><td class="num">R$ 20</td><td>Decisão do autor</td></tr>
+            <tr><td>Horas disponíveis</td><td class="num">10 h/semana</td><td>Registro das horas</td></tr>
+            <tr><td>Conferência por parceiro</td><td class="num">1 h/mês</td><td>Registro de horas no piloto</td></tr>
+            <tr><td>Atendimento por parceiro</td><td class="num">30 min/mês</td><td>Registro de horas no piloto</td></tr>
+            <tr><td>Serviços de mapas por parceiro</td><td class="num">R$ 6/mês</td><td>Cotação dos provedores</td></tr>
+            <tr><td>CAC: abordagem</td><td class="num">R$ 750</td><td>25 parceiros × 1,5 h × R$ 20; registro das visitas</td></tr>
+            <tr><td>CAC: deslocamentos e materiais</td><td class="num">R$ 150 + R$ 60</td><td>Gastos reais</td></tr>
+            <tr><td>Conversão comercial</td><td class="num">20%</td><td>5 de 25 abordados; resultado das entrevistas</td></tr>
+            <tr><td>Parceiros novos por mês</td><td class="num">2</td><td>Cerca de 10 abordagens por mês</td></tr>
+            <tr><td>Ticket médio do estacionamento</td><td class="num">R$ 18</td><td>Entrevistas com donos</td></tr>
+            <tr><td>Margem do estacionamento</td><td class="num">60%</td><td>Entrevistas com donos</td></tr>
+            <tr><td>Reserva operacional</td><td class="num">R$ 3.000</td><td>Valor hipotético, decisão do autor</td></tr>
+          </tbody></table></div>
+          <p style="margin-top:12px">Dados que ainda precisam ser levantados: preço que os donos aceitam pagar; custo real de atualização e atendimento; custos reais de hospedagem e mapas; custo real de aquisição; parceiros que aceitam a proposta; permanência média; horas reais das rotinas.</p></div>
+      </details>
+        </div>
+      </details>
+    </section>
+
+    <!-- RISCOS -->
+    <section class="secao" id="riscos" aria-labelledby="t-riscos">
+      <div class="secao-cab" data-reveal>
+        <p class="eyebrow">Riscos e cuidados</p>
+        <h2 id="t-riscos">O que pode dar errado, e como o projeto se protege.</h2>
+      </div>
+      <div class="riscos">
+        <article data-reveal><h3>Nenhum dono paga</h3><p>Sem receita recorrente, só custos.</p><p><b>Resposta</b>Testar cobrança por cliente recebido. Se persistir, reformular ou encerrar.</p></article>
+        <article data-reveal><h3>Cancelamentos</h3><p>O LTV cai de R$ 840 para R$ 270 ou menos.</p><p><b>Resposta</b>Resumo mensal de consultas e contato ativo na renovação.</p></article>
+        <article data-reveal><h3>Informação errada</h3><p>O churn sobe e os motoristas deixam de usar.</p><p><b>Resposta</b>Marcar o dado como “em confirmação” e auditar toda semana.</p></article>
+        <article data-reveal><h3>Dependência de dados externos</h3><p>O custo variável sobe e o equilíbrio se afasta.</p><p><b>Resposta</b>Mais de uma fonte, incluindo a confirmação direta com o dono.</p></article>
+        <article data-reveal><h3>Plataforma grande oferece de graça</h3><p>O diferencial some (o chamado Cisne Vermelho).</p><p><b>Resposta</b>Sem diferencial, reformular ou encerrar. Reaproveitar a base verificada e o relacionamento.</p></article>
+        <article data-reveal><h3>Capacidade de uma pessoa</h3><p>Com 10 h por semana, dá para atender cerca de 15 parceiros.</p><p><b>Resposta</b>Acima disso, buscar ajuda ou automação.</p></article>
+      </div>
+    </section>
+
+    <!-- ROADMAP -->
+    <section class="secao" id="roadmap" aria-labelledby="t-road">
+      <div class="secao-cab" data-reveal>
+        <p class="eyebrow">Caminho de desenvolvimento</p>
+        <h2 id="t-road">Começar pequeno, aprender, só então crescer.</h2>
+        <p class="sub">A lógica do MINTE²: liberar recursos por etapas, limitar a perda possível e usar o aprendizado para decidir se vale continuar, mudar ou parar.</p>
+      </div>
+      <div class="roadmap">
+        <article class="etapa atual" data-reveal>
+          <p class="etapa-tag">Etapa 1 · MVP</p>
+          <h3>Mapa informativo e verificado</h3>
+          <ul>
+            <li>Mapa e lista de um conjunto limitado de estacionamentos do Centro</li>
+            <li>Nome, endereço, preço e horário, quando verificados</li>
+            <li>Fonte e data de atualização em cada informação</li>
+            <li>Aviso de que não há confirmação de vaga em tempo real</li>
+            <li>Canal simples para informar erros e avaliar a utilidade</li>
+          </ul>
+          <p class="fora"><b>Atualização no piloto:</b> manual, com auditoria semanal por amostra. Sem sensores, sem inteligência artificial e sem cadastro obrigatório de usuários.</p>
+        </article>
+        <article class="etapa" data-reveal>
+          <p class="etapa-tag">Etapa 2 · só se houver evidência</p>
+          <h3>Possibilidades futuras</h3>
+          <ul>
+            <li>Disponibilidade em tempo real, com dados confiáveis e autorização</li>
+            <li>Integração com sistemas dos operadores</li>
+            <li>Reserva ou pagamento pela plataforma, se viável</li>
+            <li>Expansão para outras regiões da cidade</li>
+            <li>Reflexão sobre outras formas de deslocamento, como complemento e sem desviar o foco do MVP</li>
+          </ul>
+          <p class="fora"><b>Importante:</b> são possibilidades, não entregas. Não devem ser apresentadas como recursos já construídos ou garantidos.</p>
+        </article>
+      </div>
+      <ol class="degraus" data-reveal>
+        <li>Confirmar o problema com o público inicial</li>
+        <li>Mapear estacionamentos e reunir dados verificáveis</li>
+        <li>Construir a página inicial e testar com usuários</li>
+        <li>Entrevistar 10 donos, propor piloto pago e medir o CAC real</li>
+      </ol>
+
+      <h2 style="margin-top:clamp(56px,8vw,100px);font-size:clamp(28px,3.6vw,44px)" data-reveal>O que já está definido e o que ainda precisa ser comprovado</h2>
+      <div class="tabela" style="margin-top:28px" data-reveal>
+        <div class="linha cab"><div>Definido como proposta</div><div>Ainda precisa ser validado</div></div>
+        <div class="linha"><div>Problema de previsibilidade e falta de informação para estacionar no Centro.</div><div>Frequência e intensidade do problema no público escolhido.</div></div>
+        <div class="linha"><div>Público inicial: estudantes e trabalhadores que vão de carro ao Centro.</div><div>Resultados efetivos das entrevistas e testes.</div></div>
+        <div class="linha"><div>MVP como página ou mapa com localização, preços e horários.</div><div>Disponibilidade de dados confiáveis e rotina de atualização.</div></div>
+        <div class="linha"><div>Assinatura mensal como hipótese de receita: R$ 120, margem de R$ 84 e equilíbrio com 10 parceiros (12 com o Modo Beta).</div><div>Se os donos pagam, quanto, por quantos meses, e o custo real de atendimento e de aquisição.</div></div>
+        <div class="linha"><div>Possibilidade futura de integrações e dados em tempo real.</div><div>Fontes autorizadas, parceiros, custo e confiabilidade.</div></div>
+      </div>
+    </section>
+
+    <!-- ATO V APROFUNDAMENTO -->
+    <section class="secao" id="ato5" aria-labelledby="t-ato5" style="padding-top:clamp(40px,6vw,80px)">
+      <div class="secao-cab" data-reveal>
+        <p class="eyebrow">Aprofundamento · Ato V · Tecnologia do Tempo</p>
+        <h2 id="t-ato5" style="font-size:clamp(26px,3.4vw,42px)">A tese econômico-estratégica, em detalhe.</h2>
+        <p class="sub">Para quem quer ver como o modelo de negócio foi testado no papel: efeitos de rede, cenários, coerência entre os atos, Undecálogo e Tractatus. Tudo é hipótese; nenhum dado de campo existe ainda.</p>
+      </div>
+      <details class="det aprof"><summary>Pilar 2 · Efeitos de rede, defesas e captura</summary><div class="corpo"><p class="nota-doc" style="margin-top:0">Quanto mais estacionamentos confiáveis, mais útil para o motorista. Quanto mais motoristas consultam, mais valor para o dono. Os usuários também melhoram a informação quando avisam sobre erros. Ter muitos cadastros, porém, não é efeito de rede por si só.</p>
+      <div class="tres">
+        <article class="cartao"><span class="st dev">Existe</span><h3 style="margin-top:12px">Já construído</h3><p>O canal de relato de erro no protótipo e a regra de que plano pago não muda a posição na comparação. Nenhum efeito de rede existe ainda.</p></article>
+        <article class="cartao"><span class="st hip">Hipótese</span><h3 style="margin-top:12px">Definido, sem prova</h3><p>No cenário base não se conta nenhum ganho de rede. Ele só aparece no otimista, como indicações que baixam o CAC de R$ 192 para R$ 140 e parceiros que ficam 14 meses.</p></article>
+        <article class="cartao"><span class="st comp">A testar</span><h3 style="margin-top:12px">Ainda por provar</h3><p>Se mais de um lado da plataforma de fato cresce junto, e se os donos percebem clientes vindos dela.</p></article>
+      </div>
+      <h3 class="sub-t">Quando cada efeito passa a valer</h3>
+      <div class="tbl-wrap"><table class="tbl min">
+        <thead><tr><th>Efeito</th><th>Só é considerado ativado quando…</th><th>Como medir</th></tr></thead>
+        <tbody>
+          <tr><td>Dados</td><td>10 estacionamentos com informação verificada e pelo menos 90% de acerto na auditoria</td><td>% de registros corretos e atualizados</td></tr>
+          <tr><td>Rede entre os dois lados</td><td>10 parceiros pagantes e 150 motoristas ativos por mês</td><td>Motoristas ativos; consultas por parceiro</td></tr>
+          <tr><td>Comunidade</td><td>20 correções ou avaliações de usuários em um mês</td><td>Contribuições por mês</td></tr>
+          <tr><td>Padrão</td><td>1 estacionamento ou sistema de terceiros usando o formato de informação da plataforma</td><td>Integrações ativas</td></tr>
+        </tbody></table></div>
+      <div class="duas">
+        <div class="caixa">
+          <h3>Defesas e multihoming</h3>
+          <ul>
+            <li>Mapas e aplicativos de navegação já mostram estacionamentos. O diferencial precisa estar na qualidade e na transparência: dados verificados com a data da última conferência e comparação por preço, distância, horário e condições.</li>
+            <li>Qualidade e confiança um concorrente também pode desenvolver. Mais difícil de copiar: o relacionamento direto com os donos, o histórico local de preços e horários e o resumo mensal de consultas.</li>
+            <li>Donos e motoristas podem usar várias plataformas ao mesmo tempo. O parceiro deve ficar porque enxerga retorno, não porque é difícil sair.</li>
+          </ul>
+        </div>
+        <div class="caixa">
+          <h3>Captura sem perder a confiança</h3>
+          <ul>
+            <li>Teto de R$ 180: acima disso o parceiro receberia menos da metade do valor gerado.</li>
+            <li>Plano pago não muda a posição na comparação, e conteúdo patrocinado é identificado como tal.</li>
+            <li>Os primeiros parceiros podem ter desconto, com prazo definido.</li>
+            <li>Governança: sem cadastro obrigatório e sem guardar histórico de localização (LGPD). Dados da Zona Azul só entram com autorização ou licença de uso verificada.</li>
+          </ul>
+          <p class="ressalva">Se uma fonte passar a ter custo, +R$ 10 no custo variável reduz a margem para R$ 74 e leva o equilíbrio de 10 para 11 parceiros. Por isso a plataforma trabalha com mais de uma fonte.</p>
+        </div>
+      </div>
+</div></details>
+      <details class="det aprof"><summary>Pilar 3 · Cenários e sustentação no tempo</summary><div class="corpo"><p class="nota-doc" style="margin-top:0">Os cenários não são previsões. São possibilidades que orientam decisões. Os valores abaixo são projeções do Artefato V, não resultados.</p>
+      <div class="tres">
+        <article class="cartao"><span class="tag azul">Passado</span><h3>O que formou o projeto</h3><p>A tensão observada nas pesquisas e as lições registradas: elogio não é compra; fórmula sem número não prova nada; estimativas fundamentadas valem mais que esperar dados perfeitos.</p></article>
+        <article class="cartao"><span class="tag azul">Presente</span><h3>O que precisa funcionar</h3><p>A margem de cada parceiro financia a operação, e o Modo Beta separa 20% do esforço e 10% da receita para experimentar. Com ele, o equilíbrio passa de 10 para 12 parceiros.</p></article>
+        <article class="cartao"><span class="tag azul">Futuro</span><h3>Opções a preservar</h3><p>Curadoria e licenciamento de dados, ferramenta de gestão para donos e integração com plataformas existentes. São possibilidades, não entregas.</p></article>
+      </div>
+
+      <div class="quatro" style="margin-top:18px">
+        <article class="cartao cen"><span class="st hip">Cenário base</span><h3>Crescimento gradual</h3>
+          <dl><div><dt>O que pode acontecer</dt><dd>2 parceiros novos por mês (cerca de 10 abordagens, com 20% de conversão) e perda de 10% da base a cada mês. Operacional positivo no mês 7.</dd></div>
+          <div><dt>Sinais</dt><dd>9 de 15 motoristas acham útil, 3 de 10 donos aceitam piloto pago e a auditoria acerta ao menos 90%.</dd></div>
+          <div><dt>Como responder</dt><dd>Continuar. Com 10 h por semana, a capacidade é de cerca de 15 parceiros; acima disso, buscar ajuda ou automação.</dd></div>
+          <div><dt>Opções abertas</dt><dd>Ampliar o teste, manter o Modo Beta ativo e testar os três planos.</dd></div></dl></article>
+        <article class="cartao cen"><span class="st hip">Cenário otimista</span><h3>Adoção acelerada</h3>
+          <dl><div><dt>O que pode acontecer</dt><dd>Margem de R$ 120, CAC de R$ 140, LTV/CAC de 12 e equilíbrio com 7 parceiros.</dd></div>
+          <div><dt>Sinais</dt><dd>9 de 15 consideram útil e usariam; ao menos 3 de 10 donos aceitam piloto pago. Isso valida o início, não prova crescimento. Só vale como confirmado com uso recorrente e contratos pagos.</dd></div>
+          <div><dt>Como responder</dt><dd>Crescer no ritmo em que a conferência dos dados acompanha. O risco é crescer mais rápido do que a equipe consegue verificar.</dd></div>
+          <div><dt>Opções abertas</dt><dd>Expansão gradual e ativação dos efeitos de rede.</dd></div></dl></article>
+        <article class="cartao cen"><span class="st hip">Cenário adverso</span><h3>Donos não pagam ou a informação perde confiança</h3>
+          <dl><div><dt>O que pode acontecer</dt><dd>Sem receita recorrente, só custos. No adverso numérico, o equilíbrio exigiria 134 parceiros.</dd></div>
+          <div><dt>Sinais</dt><dd>Nenhum dos 10 aceita piloto pago após dois ciclos mensais; mais de 20% de registros errados em duas auditorias seguidas; menos de 9 de 15 achando útil.</dd></div>
+          <div><dt>Como responder</dt><dd>Testar cobrança por cliente recebido; marcar dados como “em confirmação” e auditar toda semana; parar de prospectar até melhorar a abordagem.</dd></div>
+          <div><dt>Opções abertas</dt><dd>Reformular o modelo de receita ou encerrar antes de gastar mais.</dd></div></dl></article>
+        <article class="cartao cen"><span class="st hip">Cisne Vermelho</span><h3>As regras mudam</h3>
+          <dl><div><dt>O que pode acontecer</dt><dd>Uma grande plataforma passa a mostrar preços e vagas de graça na região, ou o acesso aos dados muda.</dd></div>
+          <div><dt>Sinais</dt><dd>Concorrente com informação equivalente, donos deixando de ver valor e nenhum parceiro pagando após dois ciclos de teste.</dd></div>
+          <div><dt>Como responder</dt><dd>Sem diferencial, encerrar ou reformular.</dd></div>
+          <div><dt>Opções abertas</dt><dd>Reaproveitar a base verificada, o relacionamento com os donos e o formato de apresentação: licenciamento de dados, ferramenta de gestão para donos ou integração com plataformas.</dd></div></dl></article>
+      </div>
+
+      <figure class="grafico">
+        <svg viewBox="-24 0 544 230" role="img" aria-label="Saldo acumulado projetado no cenário base: de menos R$ 1.016 no mês 1 até cerca de menos R$ 4.898 no mês 12">
+          <line x1="40" y1="20" x2="470" y2="20" stroke="rgba(200,215,255,.25)"/>
+          <text x="34" y="24" text-anchor="end" font-size="11" fill="#a7b1c6" font-family="JetBrains Mono, monospace">0</text>
+          <text x="34" y="180" text-anchor="end" font-size="11" fill="#a7b1c6" font-family="JetBrains Mono, monospace">−5.000</text>
+          <line x1="40" y1="180" x2="470" y2="180" stroke="rgba(200,215,255,.08)"/>
+          <polyline points="40,20 75,52.5 145,103.5 250,151.5 355,173.5 460,176.7" fill="none" stroke="#4c8dff" stroke-width="3" stroke-linejoin="round"/>
+          <g fill="#8bb4ff"><circle cx="75" cy="52.5" r="4"/><circle cx="145" cy="103.5" r="4"/><circle cx="250" cy="151.5" r="4"/><circle cx="355" cy="173.5" r="4"/><circle cx="460" cy="176.7" r="4"/></g>
+          <g font-size="11" fill="#eaeef7" font-family="JetBrains Mono, monospace" text-anchor="middle">
+            <text x="75" y="42">−1.016</text><text x="145" y="93">−2.610</text><text x="250" y="141">−4.109</text><text x="355" y="163">−4.798</text><text x="460" y="166">−4.898</text></g>
+          <g font-size="11" fill="#a7b1c6" font-family="JetBrains Mono, monospace" text-anchor="middle">
+            <text x="75" y="204">mês 1</text><text x="145" y="204">mês 3</text><text x="250" y="204">mês 6</text><text x="355" y="204">mês 9</text><text x="460" y="204">mês 12</text></g>
+        </svg>
+        <figcaption><span class="st hip">Hipótese</span> Saldo acumulado (R$) do cenário base, já com o CAC. É uma projeção, não um resultado. O pior ponto, cerca de −R$ 4.900, é o capital de giro. Não inclui tributos nem o Modo Beta.</figcaption>
+      </figure>
+
+      <div class="duas">
+        <div class="caixa">
+          <h3>Investimento por etapas: R$ 1.300 em 8 semanas</h3>
+          <ul>
+            <li>Validação com motoristas (15 entrevistas e teste do protótipo): R$ 150</li>
+            <li>Validação comercial (10 donos de estacionamento): R$ 300</li>
+            <li>Protótipo simples, domínio e ferramentas: R$ 400</li>
+            <li>Deslocamentos e campo: R$ 150</li>
+            <li>Testes e documentação: R$ 100</li>
+            <li>Reserva de opções: R$ 200</li>
+          </ul>
+          <p class="ressalva"><b>Limite de perda:</b> R$ 1.300 e 80 horas de trabalho. Nada além disso sem uma nova decisão de investimento. O capital de giro (cerca de R$ 4.900) só é liberado se 3 de 10 donos aceitarem um piloto pago, 9 de 15 motoristas acharem a plataforma útil e a auditoria mostrar ao menos 80% de acerto.</p>
+        </div>
+        <div class="caixa">
+          <h3>Como decidir ao fim de cada ciclo</h3>
+          <ul>
+            <li><b>Continuar:</b> 9 de 15 motoristas acham útil, 3 de 10 donos aceitam piloto pago e a auditoria acerta ao menos 90%.</li>
+            <li><b>Mudar:</b> donos interessados que não aceitam mensalidade (testar cobrança por cliente), ou mais de 20% de dados errados (rever fontes e rotina).</li>
+            <li><b>Interromper:</b> nenhum dono aceita pagar após dois ciclos mensais, o limite de perda é atingido, ou surge um equivalente gratuito sem diferencial.</li>
+          </ul>
+          <p class="ressalva">Cada decisão fica registrada por escrito ao fim de cada ciclo quinzenal.</p>
+        </div>
+      </div>
+
+      <details class="det">
+        <summary>Quanto tempo o caixa aguenta (reserva hipotética de R$ 3.000)</summary>
+        <div class="corpo"><div class="tbl-wrap" style="margin-top:0"><table class="tbl min">
+          <thead><tr><th>Situação</th><th class="num">Déficit mensal</th><th class="num">Tempo de caixa</th></tr></thead>
+          <tbody>
+            <tr><td>Base, nenhum parceiro pagante</td><td class="num">R$ 800</td><td class="num">3,8 meses</td></tr>
+            <tr><td>Base, 3 parceiros</td><td class="num">R$ 548</td><td class="num">5,5 meses</td></tr>
+            <tr><td>Base, 6 parceiros</td><td class="num">R$ 296</td><td class="num">10,1 meses</td></tr>
+            <tr><td>Base, 10 parceiros</td><td class="num">R$ 0</td><td class="num">Equilíbrio operacional</td></tr>
+            <tr><td>Adverso, 3 parceiros</td><td class="num">R$ 1.173</td><td class="num">2,6 meses</td></tr>
+          </tbody></table></div><p style="margin-top:10px">Considera número constante de parceiros, sem CAC nem tributos.</p></div>
+      </details>
+</div></details>
+      <details class="det aprof"><summary>Pilar 4 · Coerência entre as cinco letras do MINTE²</summary><div class="corpo"><p class="nota-doc" style="margin-top:0">Os cinco atos contam a mesma história? Cada letra liga um ato a uma decisão ou dado concreto, e diz o que ainda falta corrigir.</p>
+      <div class="regua">
+        <article><p class="letra">M<small>Mercados + Marketing</small></p>
+          <dl><div><dt>Origem</dt><dd>Ato I · Artefato I</dd></div>
+          <div><dt>Dado que sustenta</dt><dd>A pesquisa apontou motoristas que circulam até achar vaga ou evitam a Zona Azul, sem informação confiável sobre onde parar.</dd></div>
+          <div><dt>Coerência</dt><dd><span class="st dev">Coerente</span></dd></div>
+          <div><dt>Falta</dt><dd>Validar os dois lados do negócio, motoristas e donos, e não só os motoristas.</dd></div></dl></article>
+        <article><p class="letra">I<small>Inovação + Investimento</small></p>
+          <dl><div><dt>Origem</dt><dd>Ato II · Artefato II</dd></div>
+          <div><dt>Dado que sustenta</dt><dd>Piloto com 15 pessoas e metas de 10, 9 e 9; investimento limitado a R$ 1.300 e 80 horas.</dd></div>
+          <div><dt>Coerência</dt><dd><span class="st dev">Coerente</span></dd></div>
+          <div><dt>Falta</dt><dd>Realizar o piloto. As metas não são resultados.</dd></div></dl></article>
+        <article class="alerta"><p class="letra">N<small>Novos + Negócios</small></p>
+          <dl><div><dt>Origem</dt><dd>Ato III · Artefato III</dd></div>
+          <div><dt>Dado que sustenta</dt><dd>Assinatura mensal paga pelos estacionamentos: R$ 120, margem de R$ 84, CAC de R$ 192 e LTV/CAC de 4,4.</dd></div>
+          <div><dt>Coerência</dt><dd><span class="st hip">Só fecha se os donos pagarem</span></dd></div>
+          <div><dt>Falta</dt><dd>Entrevistar 10 donos, propor um piloto pago e medir o CAC real. É a maior incoerência.</dd></div></dl></article>
+        <article><p class="letra">T<small>Talentos + Tecnologia</small></p>
+          <dl><div><dt>Origem</dt><dd>Ato IV · Artefato IV</dd></div>
+          <div><dt>Dado que sustenta</dt><dd>Uma pessoa acumulando as três frentes, 10 h por semana, 1,5 h por parceiro; itens de custo nos R$ 800 fixos e R$ 36 variáveis; 20% do esforço no Modo Beta.</dd></div>
+          <div><dt>Coerência</dt><dd><span class="st dev">Coerente</span>, com capacidade de cerca de 15 parceiros</dd></div>
+          <div><dt>Falta</dt><dd>Registrar as horas reais das rotinas no piloto.</dd></div></dl></article>
+        <article><p class="letra">E<small>Estratégia + Economia</small></p>
+          <dl><div><dt>Origem</dt><dd>Ato V · Artefato V</dd></div>
+          <div><dt>Dado que sustenta</dt><dd>Equilíbrio com 10 parceiros (12 com o Beta), quatro cenários e tempo de caixa.</dd></div>
+          <div><dt>Coerência</dt><dd><span class="st hip">Fecha com hipóteses</span></dd></div>
+          <div><dt>Falta</dt><dd>O conservador e o adverso não fecham. Capital de giro de cerca de R$ 4.900.</dd></div></dl></article>
+      </div>
+      <p class="nota-doc">Régua do Artefato V: conhece-se o que o motorista vive, mas ainda não o que o dono do estacionamento paga. Essa é a principal pendência.</p>
+</div></details>
+      <details class="det aprof"><summary>Constructo 1 · Undecálogo aplicado ao Lente 8</summary><div class="corpo"><p class="nota-doc" style="margin-top:0">Cada lei aponta um risco específico do negócio, a decisão que responde a ele, o indicador que acompanha e a evidência que existe hoje. Risco, decisão e indicador vêm do Anexo C do Artefato V.</p>
+      <div id="leis"></div>
+      <p class="nota-doc">A definição de cada lei segue o Guia do Artefato V e o MINTE², que não foram fornecidos nesta atualização; por isso as definições não são reproduzidas aqui. Quando o Guia for enviado, elas podem ser acrescentadas.</p>
+</div></details>
+      <details class="det aprof"><summary>Constructo 2 · Tractatus do negócio</summary><div class="corpo"><p class="nota-doc" style="margin-top:0">A síntese da tese: o que o Lente 8 é, o que aposta e o que precisa provar para continuar.</p>
+      <div class="trac" id="trac"></div>
+      <div class="essencia">
+        <p>A essência do Lente 8</p>
+        <p>Não é criar mais vagas nem pôr estacionamentos num aplicativo. É enfrentar a falta de informação que faz o motorista chegar sem saber onde deixar o carro.</p>
+      </div>
+      <p class="nota-doc"><b>O que ainda preciso provar:</b> que os donos de estacionamento paguem, que fiquem tempo suficiente e que a informação se mantenha correta com cerca de 1,5 hora por parceiro por mês.</p>
+</div></details>
+    </section>
+
+<!-- DIVERGÊNCIAS -->
+    <section class="secao" id="notas" aria-labelledby="t-notas" style="padding-top:0">
+      <details class="det" data-reveal>
+        <summary id="t-notas">Fidelidade aos documentos: divergências e pendências</summary>
+        <div class="corpo"><ul>
+          <li><b>Duas versões do Artefato V.</b> A versão em Word “revisada” (usada nesta página) traz CAC de R$ 192, custos fixos de R$ 800 e equilíbrio com 10 parceiros. A versão publicada em formato de documento online traz CAC de R$ 250, custos fixos de R$ 1.950 e equilíbrio com 24 parceiros, além de uma comparação com metrô e transporte público. Esta página segue a versão em Word. É preciso confirmar qual é a oficial.</li>
+          <li><b>Duração do piloto.</b> O documento de apresentação do projeto cita uma revisão semanal durante um piloto de duas semanas. O Artefato V prevê um piloto de oito semanas, com R$ 1.300. Esta página usa o Artefato V.</li>
+          <li><b>Limite de perda.</b> R$ 1.300 e 80 horas aparecem no Artefato V como hipótese do autor. O Artefato II, que registra o limite oficial, não foi fornecido. Confirmar.</li>
+          <li><b>Artefatos I a IV e Guia do Artefato V</b> não foram fornecidos. Seu conteúdo precisa ser enviado para detalhar os Atos I a IV e as definições do Undecálogo.</li>
+          <li><b>3.500+ vagas de Zona Azul e TomTom Traffic Index 2025</b> vêm do documento de apresentação do projeto, não do Artefato V.</li>
+        </ul></div>
+      </details>
+    </section>
+  </main>
+
+  <div class="ponte-sec" aria-hidden="true"><svg class="ponte" viewBox="0 0 1200 34" preserveAspectRatio="none"><path d="M0 28 H1200" stroke="currentColor" stroke-width="1.5" fill="none"/><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M200 28 Q 290 -6 380 28"/><path d="M380 28 Q 470 -6 560 28"/><path d="M560 28 Q 650 -6 740 28"/><path d="M740 28 Q 830 -6 920 28"/></g></svg></div>
+  <footer class="rodape">
+    <div>
+      <p><b>Protótipo Safepark</b> · Lente 8: Estacionar para Não Dirigir</p>
+      <p>Projeto Integrador · Mobilidade Urbana no Recife · ADM Tech · CESAR School</p>
+    </div>
+    <p class="rodape-nota">Todos os estacionamentos, preços, horários e posições do protótipo são exemplos demonstrativos. Metas de validação não são resultados obtidos, e os valores financeiros são hipóteses. Mapa: © Esri. Busca de endereços: © colaboradores do OpenStreetMap.</p>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, txt) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+  var brl = function (v) { return 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+  var hh = function (h) { return (h < 10 ? '0' : '') + h + ':00'; };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+  /* =====================================================================
+     PROTÓTIPO: dados DEMONSTRATIVOS (fictícios). Nenhum é um estacionamento real.
+     Classificação: 'verif' (conferido, com fonte e data) | 'nc' (não confirmado) | 'demo' (exemplo demonstrativo)
+     Hoje todos são 'demo'. Nenhum dado real foi cadastrado ainda.
+     ===================================================================== */
+  var STATUS = {
+    verif: { txt: 'Informação verificada', cls: 'v' },
+    nc:    { txt: 'Informação não confirmada', cls: 'n' },
+    demo:  { txt: 'Exemplo demonstrativo', cls: 'd' }
+  };
+  // sx, sy: posição no mapa esquemático. Destinos: referência para o atalho (consulta ao OpenStreetMap).
+  var DESTINOS = [
+    { id: 'recife-antigo', nome: 'Recife Antigo',  ref: 'CESAR School',        sx: 665, sy: 150, bx: 560, by: 60,  bw: 215, bh: 175, consultas: ['CESAR School, Recife', 'Recife Antigo, Recife'] },
+    { id: 'santo-antonio', nome: 'Santo Antônio',  ref: 'Pátio do Livramento', sx: 425, sy: 250, bx: 310, by: 150, bw: 230, bh: 200, consultas: ['Pátio do Livramento, Recife', 'Santo Antônio, Recife'] },
+    { id: 'sao-jose',      nome: 'São José',       ref: 'Mercado de São José', sx: 385, sy: 445, bx: 270, by: 375, bw: 230, bh: 150, consultas: ['Mercado de São José, Recife', 'São José, Recife'] },
+    { id: 'boa-vista',     nome: 'Boa Vista',      ref: 'Rua da Aurora',       sx: 150, sy: 215, bx: 40,  by: 110, bw: 230, bh: 200, consultas: ['Rua da Aurora, Recife', 'Boa Vista, Recife'] }
+  ];
+  // preco: 1ª hora; add: cada hora adicional; dia: teto diário (0 = sem teto); abre/fecha em horas (0 e 24 = 24 h)
+  var LOTES = [
+    { id: 1,  nome: 'Estacionamento Exemplo 01', x: 610, y: 112, preco: 14, add: 7, dia: 45, abre: 6, fecha: 22, tipo: 'Descoberto', cond: 'Sem pernoite' },
+    { id: 2,  nome: 'Estacionamento Exemplo 02', x: 715, y: 190, preco: 10, add: 6, dia: 0,  abre: 7, fecha: 19, tipo: 'Coberto',    cond: 'Vaga coberta' },
+    { id: 3,  nome: 'Estacionamento Exemplo 03', x: 630, y: 205, preco: 12, add: 8, dia: 40, abre: 0, fecha: 24, tipo: 'Descoberto', cond: 'Funciona 24 horas' },
+    { id: 4,  nome: 'Estacionamento Exemplo 04', x: 355, y: 205, preco: 9,  add: 5, dia: 32, abre: 7, fecha: 20, tipo: 'Coberto',    cond: 'Manobrista' },
+    { id: 5,  nome: 'Estacionamento Exemplo 05', x: 485, y: 315, preco: 15, add: 8, dia: 0,  abre: 6, fecha: 23, tipo: 'Coberto',    cond: 'Aceita Pix' },
+    { id: 6,  nome: 'Estacionamento Exemplo 06', x: 505, y: 190, preco: 8,  add: 4, dia: 28, abre: 8, fecha: 18, tipo: 'Descoberto', cond: 'Fecha aos domingos' },
+    { id: 7,  nome: 'Estacionamento Exemplo 07', x: 315, y: 430, preco: 8,  add: 5, dia: 30, abre: 7, fecha: 19, tipo: 'Descoberto', cond: 'Sem manobrista' },
+    { id: 8,  nome: 'Estacionamento Exemplo 08', x: 455, y: 495, preco: 11, add: 6, dia: 36, abre: 0, fecha: 24, tipo: 'Coberto',    cond: 'Funciona 24 horas' },
+    { id: 9,  nome: 'Estacionamento Exemplo 09', x: 440, y: 410, preco: 7,  add: 4, dia: 0,  abre: 8, fecha: 17, tipo: 'Descoberto', cond: 'Horário reduzido' },
+    { id: 10, nome: 'Estacionamento Exemplo 10', x: 95,  y: 165, preco: 10, add: 5, dia: 34, abre: 6, fecha: 22, tipo: 'Coberto',    cond: 'Vaga coberta' },
+    { id: 11, nome: 'Estacionamento Exemplo 11', x: 235, y: 225, preco: 13, add: 7, dia: 42, abre: 7, fecha: 21, tipo: 'Coberto',    cond: 'Manobrista' },
+    { id: 12, nome: 'Estacionamento Exemplo 12', x: 190, y: 255, preco: 9,  add: 5, dia: 0,  abre: 7, fecha: 18, tipo: 'Descoberto', cond: 'Sem pernoite' }
+  ];
+  LOTES.forEach(function (l) { l.st = 'demo'; });
+  var M_POR_PX = 1.7; // escala ilustrativa do mapa esquemático
+
+  var estado = { dest: null, chegada: 8, duracao: 3, ordem: 'custo', soVerif: false, sel: 1, voto: null, relatos: [], ajustar: true, token: 0 };
+  var geoCache = {};
+  var mapaReal = null, camada = null;
+
+  var destinoPorId = function (id) { return DESTINOS.filter(function (r) { return r.id === id; })[0]; };
+  var lote = function (id) { return LOTES.filter(function (l) { return l.id === id; })[0]; };
+
+  /* ===== Regras ===== */
+  function custo(l, horas) {
+    var c = l.preco + Math.max(0, Math.ceil(horas) - 1) * l.add;
+    return l.dia ? Math.min(c, l.dia) : c;
+  }
+  function distancia(l, d) {
+    var dx = l.x - d.sx, dy = l.y - d.sy;
+    return Math.max(30, Math.round(Math.sqrt(dx * dx + dy * dy) * M_POR_PX / 10) * 10);
+  }
+  function horario(l, chegada, duracao) {
+    if (l.abre === 0 && l.fecha === 24) return { ok: true, msg: '' };
+    var saida = chegada + duracao;
+    if (chegada < l.abre || chegada >= l.fecha) return { ok: false, msg: 'Fechado na sua chegada (abre ' + hh(l.abre) + ', fecha ' + hh(l.fecha) + ')' };
+    if (saida > l.fecha) return { ok: false, msg: 'Fecha às ' + hh(l.fecha) + ', antes do fim da sua permanência' };
+    return { ok: true, msg: '' };
+  }
+  function visiveis() {
+    var d = estado.dest;
+    var out = LOTES.filter(function (l) { return !estado.soVerif || l.st === 'verif'; }).map(function (l) {
+      return { l: l, custo: custo(l, estado.duracao), dist: distancia(l, d), h: horario(l, estado.chegada, estado.duracao) };
+    });
+    out.sort(function (a, b) {
+      if (a.h.ok !== b.h.ok) return a.h.ok ? -1 : 1;
+      return estado.ordem === 'custo' ? a.custo - b.custo || a.dist - b.dist : a.dist - b.dist || a.custo - b.custo;
+    });
+    return out;
+  }
+  // posição ILUSTRATIVA do exemplo ao redor do destino (não é localização real)
+  function posIlustrativa(l, d) {
+    var dy = (l.y - d.sy) * M_POR_PX, dx = (l.x - d.sx) * M_POR_PX;
+    return [d.lat - dy / 111320, d.lng + dx / (111320 * Math.cos(d.lat * Math.PI / 180))];
+  }
+
+  /* ===== Mapa esquemático (também serve de reserva se o mapa real não carregar) ===== */
+  function desenharBase(svg, uid) {
+    var defs = el('defs', {});
+    var pat = el('pattern', { id: 'rua-' + uid, width: 22, height: 22, patternUnits: 'userSpaceOnUse' });
+    pat.appendChild(el('path', { d: 'M22 0H0V22', fill: 'none', stroke: 'rgba(160,185,255,.07)', 'stroke-width': 1 }));
+    defs.appendChild(pat); svg.appendChild(defs);
+    svg.appendChild(el('rect', { width: 800, height: 560, fill: '#09111f' }));
+    var rio = 'rgba(76,141,255,.20)';
+    svg.appendChild(el('path', { d: 'M-10 350 C 120 340, 200 380, 290 350 S 520 330, 560 270 S 560 40, 560 -10', fill: 'none', stroke: rio, 'stroke-width': 26, 'stroke-linecap': 'round' }));
+    svg.appendChild(el('path', { d: 'M560 235 C 600 300, 700 300, 810 270', fill: 'none', stroke: rio, 'stroke-width': 20, 'stroke-linecap': 'round' }));
+    DESTINOS.forEach(function (r) {
+      svg.appendChild(el('rect', { x: r.bx, y: r.by, width: r.bw, height: r.bh, rx: 26, fill: '#12203d', stroke: 'rgba(200,215,255,.16)' }));
+      svg.appendChild(el('rect', { x: r.bx, y: r.by, width: r.bw, height: r.bh, rx: 26, fill: 'url(#rua-' + uid + ')' }));
+      svg.appendChild(el('text', { x: r.bx + 16, y: r.by + r.bh - 14, fill: '#8bb4ff', 'font-family': 'JetBrains Mono, monospace', 'font-size': 12, 'font-weight': 600, 'letter-spacing': '.08em' }, r.nome.toUpperCase()));
+    });
+    svg.appendChild(el('text', { x: 18, y: 540, fill: 'rgba(167,177,198,.8)', 'font-family': 'JetBrains Mono, monospace', 'font-size': 11 }, 'Mapa esquemático, fora de escala'));
+  }
+  var COR_DEMO = '#b49cff';
+  function pinSvg(svg, l, rotulo, opts) {
+    opts = opts || {};
+    var w = Math.max(52, rotulo.length * 8.4 + 18), h = 26;
+    var g = el('g', { 'class': 'pin', transform: 'translate(' + l.x + ',' + l.y + ')' });
+    if (opts.interativo) {
+      g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0');
+      g.setAttribute('aria-label', l.nome + ', ' + rotulo + ', exemplo demonstrativo');
+      g.setAttribute('aria-pressed', opts.sel ? 'true' : 'false');
+      g.addEventListener('click', function () { selecionar(l.id); });
+      g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selecionar(l.id); } });
+    }
+    g.appendChild(el('line', { x1: 0, y1: -4, x2: 0, y2: -14, stroke: COR_DEMO, 'stroke-width': 2 }));
+    g.appendChild(el('circle', { r: 4.5, fill: COR_DEMO }));
+    g.appendChild(el('rect', { x: -w / 2, y: -14 - h, width: w, height: h, rx: 9, fill: opts.sel ? '#1b3a7a' : '#0f1a33', stroke: opts.sel ? '#4c8dff' : COR_DEMO, 'stroke-width': opts.sel ? 2.5 : 1.5, 'stroke-dasharray': opts.sel ? '' : '4 3', opacity: opts.fora ? .55 : 1 }));
+    g.appendChild(el('text', { x: 0, y: -14 - h / 2 + 5, 'text-anchor': 'middle', fill: '#eaeef7', 'font-family': 'JetBrains Mono, monospace', 'font-size': 13, 'font-weight': 600, opacity: opts.fora ? .6 : 1 }, rotulo));
+    svg.appendChild(g);
+  }
+  function marcadorDestinoSvg(svg, d) {
+    var g = el('g', { transform: 'translate(' + d.sx + ',' + d.sy + ')' });
+    g.appendChild(el('circle', { 'class': 'pulso', r: 14, fill: 'none', stroke: '#4c8dff', 'stroke-width': 2 }));
+    g.appendChild(el('circle', { r: 9, fill: '#4c8dff', stroke: '#09111f', 'stroke-width': 3 }));
+    svg.appendChild(g);
+  }
+  function mapaHero() {
+    var svg = $('mapa-hero'); svg.innerHTML = '';
+    desenharBase(svg, 'h');
+    marcadorDestinoSvg(svg, DESTINOS[0]);
+    LOTES.forEach(function (l) { pinSvg(svg, l, brl(l.preco)); });
+  }
+  function mapaEsquematico(lista) {
+    var svg = $('mapa-app'); svg.innerHTML = '';
+    desenharBase(svg, 'a');
+    marcadorDestinoSvg(svg, estado.dest);
+    lista.slice().sort(function (a, b) { return (a.l.id === estado.sel) - (b.l.id === estado.sel); }).forEach(function (it) {
+      pinSvg(svg, it.l, brl(it.custo), { interativo: true, sel: it.l.id === estado.sel, fora: !it.h.ok });
+    });
+  }
+
+  /* ===== Mapa real (Leaflet + OpenStreetMap) ===== */
+  function leafletOK() { return typeof window.L !== 'undefined' && window.L && typeof window.L.map === 'function'; }
+  function desenharMapaReal(lista) {
+    var L = window.L, d = estado.dest;
+    var box = $('mapa-real');
+    if (!mapaReal) {
+      mapaReal = L.map(box, { scrollWheelZoom: false, zoomControl: true });
+      (function () {
+        var t = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles &copy; Esri' });
+        var falhas = 0;
+        if (t.on) t.on('tileerror', function () { falhas++; if (falhas === 6) $('mapa-nota').innerHTML = 'Os blocos do mapa não carregaram (conexão ou bloqueio do provedor). <b>Os marcadores continuam valendo; use o mapa esquemático abaixo se preciso.</b>'; });
+        return t;
+      })().addTo(mapaReal);
+      camada = L.layerGroup().addTo(mapaReal);
+    }
+    camada.clearLayers();
+    var pts = [[d.lat, d.lng]];
+    L.circleMarker([d.lat, d.lng], { radius: 9, color: '#09111f', weight: 3, fillColor: '#4c8dff', fillOpacity: 1 }).bindTooltip('Destino: ' + d.nome).addTo(camada);
+    lista.forEach(function (it) {
+      var p = posIlustrativa(it.l, d); pts.push(p);
+      var cls = 'lpin' + (it.l.id === estado.sel ? ' sel' : '') + (it.h.ok ? '' : ' fora');
+      var m = L.marker(p, { icon: L.divIcon({ className: '', html: '<div class="' + cls + '">' + esc(brl(it.custo)) + '</div>', iconSize: [0, 0] }), title: it.l.nome + ' (exemplo demonstrativo)', keyboard: true, alt: it.l.nome + ', ' + brl(it.custo) + ', exemplo demonstrativo' });
+      m.on('click', function () { estado.ajustar = false; selecionar(it.l.id); });
+      camada.addLayer(m);
+    });
+    if (estado.ajustar) {
+      mapaReal.invalidateSize();
+      mapaReal.fitBounds(L.latLngBounds(pts), { padding: [34, 34], maxZoom: 17 });
+      estado.ajustar = false;
+    }
+  }
+  function renderMapa(lista) {
+    var real = leafletOK() && estado.dest && typeof estado.dest.lat === 'number';
+    $('mapa-real').hidden = !real;
+    $('mapa-app').hidden = real;
+    var nota = $('mapa-nota');
+    if (real) {
+      try { desenharMapaReal(lista); nota.innerHTML = 'Mapa real (base Esri). Destino localizado pelo OpenStreetMap em: ' + esc(estado.dest.rotuloGeo || estado.dest.nome) + '. <b>Marcadores de estacionamento: posições ilustrativas.</b>'; return; }
+      catch (e) { $('mapa-real').hidden = true; $('mapa-app').hidden = false; }
+    }
+    mapaEsquematico(lista);
+    var motivo = !leafletOK() ? 'O mapa real não pôde ser carregado (sem conexão ou bloqueio).' : (estado.dest && estado.dest.buscando ? 'Localizando o destino no mapa real…' : 'Não foi possível localizar este destino no mapa real.');
+    nota.innerHTML = motivo + ' <b>Exibindo o mapa esquemático com exemplos demonstrativos.</b>';
+  }
+
+  /* ===== Busca de destino (OpenStreetMap / Nominatim) ===== */
+  function geocodificar(q, limite) {
+    var chave = q + '|' + limite;
+    if (geoCache[chave]) return Promise.resolve(geoCache[chave]);
+    var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=' + limite + '&countrycodes=br&accept-language=pt-BR&viewbox=-34.93,-8.00,-34.83,-8.11&bounded=1&q=' + encodeURIComponent(q);
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, 9000);
+    return fetch(url, ctrl ? { signal: ctrl.signal, headers: { Accept: 'application/json' } } : { headers: { Accept: 'application/json' } })
+      .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (j) { geoCache[chave] = j; return j; });
+  }
+  function curto(nome) { return String(nome).split(',').slice(0, 3).join(',').trim(); }
+
+  function usarAtalho(id) {
+    var r = destinoPorId(id);
+    var tk = ++estado.token;
+    estado.dest = { id: r.id, nome: r.ref, sx: r.sx, sy: r.sy, buscando: true };
+    estado.ajustar = true;
+    $('busca-msg').textContent = 'Localizando “' + r.ref + '” no mapa real…';
+    render();
+    if (!leafletOK()) { estado.dest.buscando = false; $('busca-msg').textContent = 'Mapa real indisponível agora. Usando o mapa esquemático.'; render(); return; }
+    var i = 0;
+    (function tentar() {
+      if (i >= r.consultas.length) {
+        if (tk !== estado.token) return;
+        estado.dest.buscando = false; $('busca-msg').textContent = 'Não foi possível localizar este ponto automaticamente. Tente a busca por endereço.'; render(); return;
+      }
+      geocodificar(r.consultas[i], 1).then(function (j) {
+        if (tk !== estado.token) return;
+        if (j && j.length) {
+          estado.dest = { id: r.id, nome: r.ref, sx: r.sx, sy: r.sy, lat: parseFloat(j[0].lat), lng: parseFloat(j[0].lon), rotuloGeo: curto(j[0].display_name) };
+          estado.ajustar = true; $('busca-msg').textContent = 'Destino localizado pelo OpenStreetMap.'; render();
+        } else { i++; tentar(); }
+      }).catch(function () {
+        if (tk !== estado.token) return;
+        estado.dest.buscando = false; $('busca-msg').textContent = 'Não foi possível consultar o serviço de busca agora. Usando o mapa esquemático.'; render();
+      });
+    })();
+  }
+  function buscar(texto) {
+    var q = texto.trim(), msg = $('busca-msg'), ul = $('busca-res');
+    ul.innerHTML = '';
+    if (q.length < 3) { msg.textContent = 'Digite ao menos 3 letras de um endereço, estabelecimento ou ponto de referência.'; return; }
+    msg.textContent = 'Buscando…';
+    geocodificar(q + ', Recife', 5).then(function (j) {
+      if (!j || !j.length) { msg.textContent = 'Não encontramos esse local no Centro do Recife. Confira a escrita ou tente um ponto de referência próximo.'; return; }
+      msg.textContent = j.length + (j.length === 1 ? ' resultado' : ' resultados') + '. Escolha o seu destino:';
+      j.forEach(function (it) {
+        var li = document.createElement('li'), b = document.createElement('button');
+        b.type = 'button'; b.className = 'lote'; b.textContent = curto(it.display_name);
+        b.addEventListener('click', function () {
+          ++estado.token;
+          estado.dest = { id: 'busca', nome: curto(it.display_name).split(',')[0], sx: 400, sy: 300, lat: parseFloat(it.lat), lng: parseFloat(it.lon), rotuloGeo: curto(it.display_name) };
+          estado.ajustar = true; ul.innerHTML = ''; msg.textContent = 'Destino definido: ' + estado.dest.nome + '.'; render();
+        });
+        li.appendChild(b); ul.appendChild(li);
+      });
+    }).catch(function () { msg.textContent = 'Não foi possível consultar o serviço de busca agora. Verifique a conexão ou use um dos atalhos.'; });
+  }
+
+  /* ===== Interface do protótipo ===== */
+  function renderControles() {
+    var box = $('botoes-destino'); box.innerHTML = '';
+    DESTINOS.forEach(function (r) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'destino-btn'; b.setAttribute('aria-pressed', estado.dest && estado.dest.id === r.id);
+      b.innerHTML = '<span></span><small></small>';
+      b.firstChild.textContent = r.nome; b.lastChild.textContent = r.ref;
+      b.addEventListener('click', function () { usarAtalho(r.id); });
+      box.appendChild(b);
+    });
+  }
+  function opcoes(sel, vals, fmt, atual) {
+    sel.innerHTML = '';
+    vals.forEach(function (v) { var o = document.createElement('option'); o.value = v; o.textContent = fmt(v); if (v === atual) o.selected = true; sel.appendChild(o); });
+  }
+  function seloEl(st) { var s = document.createElement('span'); s.className = 'selo ' + STATUS[st].cls; s.textContent = STATUS[st].txt.toLowerCase(); return s; }
+  function renderLista(lista) {
+    var ol = $('lista'); ol.innerHTML = '';
+    $('lista-rotulo').textContent = 'Perto de ' + estado.dest.nome + ' · ' + lista.length + (lista.length === 1 ? ' opção' : ' opções');
+    if (!lista.length) {
+      ol.innerHTML = '<li class="dica">Ainda não há nenhum estacionamento com informação verificada: nenhum dado real foi cadastrado. Desmarque o filtro para ver os exemplos demonstrativos.</li>';
+      return;
+    }
+    lista.forEach(function (it) {
+      var li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.className = 'lote' + (it.h.ok ? '' : ' fora'); b.setAttribute('aria-pressed', it.l.id === estado.sel);
+      b.innerHTML = '<span class="nome"></span><span class="preco"></span><span class="meta"></span>' + (it.h.ok ? '' : '<span class="alerta"></span>');
+      var nome = b.querySelector('.nome'); nome.textContent = it.l.nome; nome.appendChild(seloEl(it.l.st));
+      b.querySelector('.preco').innerHTML = esc(brl(it.custo)) + '<small>por ' + estado.duracao + ' h</small>';
+      b.querySelector('.meta').textContent = '~' + it.dist + ' m em linha reta (ilustrativo) · ' + (it.l.abre === 0 && it.l.fecha === 24 ? '24 horas' : hh(it.l.abre) + ' às ' + hh(it.l.fecha));
+      if (!it.h.ok) b.querySelector('.alerta').textContent = it.h.msg;
+      b.addEventListener('click', function () { selecionar(it.l.id); });
+      li.appendChild(b); ol.appendChild(li);
+    });
+  }
+  function renderFicha() {
+    var l = lote(estado.sel), box = $('ficha');
+    if (!l || !visiveis().some(function (it) { return it.l.id === l.id; })) { box.innerHTML = '<p class="rotulo">Ficha do estacionamento</p><p class="dica">Escolha um marcador no mapa ou um item da lista para ver a ficha completa.</p>'; return; }
+    var h = horario(l, estado.chegada, estado.duracao), d = estado.dest;
+    var teto = l.dia ? brl(l.dia) + ' por dia' : 'sem teto diário informado';
+    box.innerHTML = '<p class="rotulo">Ficha do estacionamento</p><h3></h3><p class="dica"></p><dl class="ficha"></dl>';
+    box.querySelector('h3').textContent = l.nome;
+    box.querySelector('.dica').appendChild(seloEl(l.st));
+    var linhas = [
+      ['Endereço', 'Endereço fictício (exemplo demonstrativo)'],
+      ['Preço', '<b>' + esc(brl(l.preco)) + '</b> na primeira hora, <b>' + esc(brl(l.add)) + '</b> em cada hora adicional, ' + esc(teto)],
+      ['Unidade de cobrança', 'Por hora iniciada, com hora adicional'],
+      ['Para ' + estado.duracao + ' h', '<b>' + esc(brl(custo(l, estado.duracao))) + '</b>'],
+      ['Horário', (l.abre === 0 && l.fecha === 24 ? '24 horas' : hh(l.abre) + ' às ' + hh(l.fecha)) + (h.ok ? '' : ' · <span style="color:var(--aviso)">' + esc(h.msg) + '</span>')],
+      ['Tipo', esc(l.tipo)],
+      ['Condições', esc(l.cond)],
+      ['Distância', '~' + distancia(l, d) + ' m em linha reta, só ilustrativa. Distância por trajeto: não calculada nesta versão.'],
+      ['Fonte', 'Nenhuma. Dado fictício, criado para demonstrar a ferramenta.'],
+      ['Atualização', 'Sem data. Não houve conferência.'],
+      ['Vaga agora', 'Sem informação. A plataforma não confirma disponibilidade em tempo real.']
+    ];
+    var dl = box.querySelector('dl');
+    linhas.forEach(function (p) { var dt = document.createElement('dt'); dt.textContent = p[0]; var dd = document.createElement('dd'); dd.innerHTML = p[1]; dl.appendChild(dt); dl.appendChild(dd); });
+  }
+  function selecionar(id) { estado.sel = id; render(); }
+  function render() {
+    var lista = visiveis();
+    if (!lista.some(function (it) { return it.l.id === estado.sel; })) estado.sel = lista.length ? lista[0].l.id : null;
+    renderControles(); renderLista(lista); renderMapa(lista); renderFicha();
+    var sr = $('relatos'); sr.innerHTML = '';
+    estado.relatos.slice(0, 4).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; sr.appendChild(li); });
+  }
+
+  opcoes($('f-chegada'), [7, 8, 9, 12, 14, 18], hh, estado.chegada);
+  opcoes($('f-duracao'), [1, 2, 3, 4, 6, 8], function (v) { return v + (v === 1 ? ' hora' : ' horas'); }, estado.duracao);
+  $('f-chegada').addEventListener('change', function (e) { estado.chegada = +e.target.value; render(); });
+  $('f-duracao').addEventListener('change', function (e) { estado.duracao = +e.target.value; render(); });
+  $('f-ordem').addEventListener('change', function (e) { estado.ordem = e.target.value; render(); });
+  $('f-verif').addEventListener('change', function (e) { estado.soVerif = e.target.checked; render(); });
+  $('form-busca').addEventListener('submit', function (e) { e.preventDefault(); buscar($('busca').value); });
+
+  var toastT;
+  $('form-erro').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var l = lote(estado.sel), txt = $('erro-txt').value.trim(), t = $('toast');
+    function aviso(m) { t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 4500); }
+    if (!l) { aviso('Escolha um estacionamento antes de enviar o relato.'); return; }
+    if (!txt) { aviso('Descreva rapidamente o que está errado.'); return; }
+    estado.relatos.unshift(l.nome + ' · ' + $('erro-campo').value + ': ' + txt);
+    $('erro-txt').value = '';
+    aviso('Relato registrado neste protótipo. No piloto, ele entraria na auditoria semanal.');
+    render();
+  });
+  var textosVoto = { sim: 'Você respondeu: ajudou.', parte: 'Você respondeu: ajudou em parte.', nao: 'Você respondeu: não ajudou.' };
+  Array.prototype.forEach.call(document.querySelectorAll('.voto[data-v]'), function (b) {
+    b.addEventListener('click', function () {
+      estado.voto = b.dataset.v;
+      Array.prototype.forEach.call(document.querySelectorAll('.voto[data-v]'), function (x) { x.setAttribute('aria-pressed', x === b); });
+      $('voto-txt').textContent = textosVoto[estado.voto];
+    });
+  });
+
+  /* =====================================================================
+     JORNADA DE INOVAÇÃO (conteúdo: documento do projeto e Artefato V revisado)
+     ===================================================================== */
+  var ATOS = [
+    { n: 'Ato I', nome: 'Engenharia de Sentido no Espaço Figital', curto: 'A tensão no território', st: ['dev', 'Desenvolvido'],
+      doc: 'Artefato I · Radar de Tensões e projeto de inovação', disp: false,
+      objetivo: 'Identificar a tensão no território: onde a vida real das pessoas esbarra numa dificuldade que merece ser resolvida.',
+      questao: 'O motorista enfrenta o trânsito e, ao chegar perto do destino, ainda precisa descobrir onde estacionar, quanto vai pagar, até que horas funciona e se o local atende à sua necessidade.',
+      decisoes: [
+        'O problema não é só a quantidade de vagas, é a falta de informação antecipada: o motorista só descobre depois de chegar.',
+        'Público inicial: estudantes e trabalhadores que vão de carro ao Centro do Recife.',
+        'Tensão central: a necessidade individual de estacionar rápido, perto e com previsibilidade versus vagas e ruas como recursos limitados, que precisam de rotatividade.',
+        'A pesquisa apontou motoristas que circulam até achar vaga ou evitam a Zona Azul, sem informação confiável sobre onde parar.',
+        'Contexto: TomTom Traffic Index 2025 e mais de 3.500 vagas de Zona Azul. Esses dados não comprovam, por si, quanto do congestionamento vem da procura por estacionamento. Isso é tratado como hipótese a investigar.'],
+      relacao: 'A tensão pede uma aposta controlada: o Ato II decide quanto vale a pena arriscar para testá-la.',
+      situacao: 'Artefato entregue. Coerência registrada no Pilar 4 (letra M). Pendência: validar também o lado dos donos de estacionamento.',
+      pend: 'O texto original do Artefato I (radar de tensões) precisa ser fornecido para detalhar as tensões e a relação entre fricção, restrição e assimetria de informação.' },
+    { n: 'Ato II', nome: 'Engenharia de Risco', curto: 'A aposta e o limite de perda', st: ['dev', 'Desenvolvido'],
+      doc: 'Artefato II · Memorando de Investimento em Inovação', disp: false,
+      objetivo: 'Transformar a tensão em aposta e explicitar quanto se aceita perder para testá-la.',
+      questao: 'Vale testar uma solução simples antes de investir numa plataforma completa?',
+      decisoes: [
+        'Aposta: uma página ou mapa com um conjunto limitado de estacionamentos do Centro, para aprender com usuários reais antes de gastar mais.',
+        'Piloto com 15 pessoas e metas de aprendizagem: 10 relatam dificuldade frequente, 9 acham o protótipo útil e 9 usariam. São metas, não resultados.',
+        'Limite de perda citado no Artefato V: R$ 1.300 e 80 horas de trabalho.',
+        'Critérios para continuar, mudar ou interromper estão no aprofundamento do Ato V.',
+        'Não construir sensores, integrações complexas nem aplicativo completo antes de validar a necessidade.'],
+      relacao: 'Uma aposta só se sustenta se houver um modelo de negócio que a explique: o Ato III.',
+      situacao: 'Artefato entregue. O piloto ainda não foi realizado e nenhuma hipótese foi confirmada em campo.',
+      pend: 'O valor de R$ 1.300 e 80 horas aparece no Artefato V como hipótese do autor. É preciso conferi-lo com o Artefato II, que não foi fornecido.' },
+    { n: 'Ato III', nome: 'Engenharia da Evolução', curto: 'O modelo de negócio', st: ['dev', 'Desenvolvido'],
+      doc: 'Artefato III · Dossiê de Modelo de Negócio', disp: false,
+      objetivo: 'Descrever como a aposta pode virar um modelo de negócio.',
+      questao: 'Quem paga, por quê, e a economia de uma unidade fecha?',
+      decisoes: [
+        'Proposta de valor: reunir informações dispersas para que o motorista decida antes de sair de casa.',
+        'O motorista consulta de graça. O estacionamento paga uma assinatura mensal para ter presença e visibilidade.',
+        'Unidade econômica: um estacionamento cadastrado e atendido durante um mês.',
+        'Hipóteses registradas: receita de R$ 120, margem de R$ 84, CAC de R$ 192 e LTV/CAC de 4,4.',
+        'Fontes de informação: públicas, os próprios estabelecimentos e parceiros que autorizem o uso dos dados.'],
+      relacao: 'Receita e custo dependem de quem faz o trabalho e de como: o Ato IV organiza pessoas, tecnologia e operação.',
+      situacao: 'Artefato entregue. Segundo a análise do Ato V, o modelo “só fecha se os donos pagarem”, e isso ainda não foi testado.',
+      pend: 'O texto original do Artefato III precisa ser fornecido para conferir premissas e valores.' },
+    { n: 'Ato IV', nome: 'Orquestração da Tríade Cognitiva', curto: 'Pessoas, tecnologia e operação', st: ['dev', 'Desenvolvido'],
+      doc: 'Artefato IV · Plano Sociotécnico', disp: false,
+      objetivo: 'Organizar as pessoas, a tecnologia e a operação que fazem o modelo funcionar na prática.',
+      questao: 'Quem faz, com que rotina e com que tecnologia a informação se mantém confiável?',
+      decisoes: [
+        'Uma pessoa acumula as três frentes: produto, dados e operação, validação e relacionamento.',
+        'Cerca de 10 horas por semana; 1,5 hora por parceiro ao mês (1 h de conferência e 30 min de atendimento).',
+        'Capacidade estimada: cerca de 15 parceiros. Acima disso, ajuda ou automação.',
+        'Atualização manual com auditoria semanal por amostra; sem sensores e sem inteligência artificial na primeira versão.',
+        '20% do esforço reservado para experimentar (Modo Beta).',
+        'O Artefato IV listou os itens de custo sem valores; os valores de R$ 800 fixos e R$ 36 variáveis são estimativas do Artefato V.'],
+      trio: [['Pessoas', 'Uma pessoa, com 10 h por semana, cobrindo produto, dados e relacionamento.'], ['Tecnologia', 'Página web simples com mapa, lista e relato de erro. Sem sensores nem IA.'], ['Operações', 'Cadastro, conferência de preço e horário, atualização periódica e auditoria semanal.']],
+      relacao: 'O custo desse sistema alimenta a conta do Ato V: quantos parceiros são necessários para sustentá-lo.',
+      situacao: 'Artefato entregue. Coerente com a capacidade de cerca de 15 parceiros. As horas reais das rotinas ainda precisam ser registradas.',
+      pend: 'Funções detalhadas, arquitetura, cadência e métricas do Artefato IV precisam ser fornecidas para aparecer aqui. Funcionalidades futuras não são apresentadas como implementadas.' },
+    { n: 'Ato V', nome: 'Tecnologia do Tempo', curto: 'A tese econômico-estratégica', st: ['val', 'Em validação'],
+      doc: 'Artefato V · Tese Econômico-Estratégica (versão revisada) e Guia do Artefato V', disp: true,
+      objetivo: 'Verificar se a estratégia e a economia se sustentam no tempo.',
+      questao: 'O negócio fecha, e continua fechando, se os donos de estacionamento pagarem?',
+      decisoes: [
+        'Quatro pilares: hipótese de valor e modelo econômico, efeitos de rede, cenários e sustentação no tempo, e coerência entre as cinco letras do MINTE².',
+        'Dois constructos de fechamento: o Undecálogo aplicado e o Tractatus do negócio.',
+        'Equilíbrio com 10 parceiros pagantes, ou 12 com o Modo Beta, pelas hipóteses atuais.',
+        'Próxima etapa: piloto de R$ 1.300 em 8 semanas, com limite de perda e critérios claros para continuar, mudar ou parar.'],
+      relacao: 'É o fechamento: verifica se os atos anteriores contam a mesma história e se a economia se sustenta.',
+      situacao: 'Versão revisada após a devolutiva. Todos os valores são hipóteses; nenhum dado de campo existe ainda.',
+      pend: 'O Guia do Artefato V não foi fornecido; as definições dos constructos não são reproduzidas.', irPara: true }
+  ];
+  var atoAtual = 0;
+  function renderAtos() {
+    var tl = $('tl'); tl.innerHTML = '';
+    ATOS.forEach(function (a, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'ato-btn'; b.id = 'ato-' + i; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', i === atoAtual); b.setAttribute('aria-controls', 'ato-painel'); b.tabIndex = i === atoAtual ? 0 : -1;
+      b.innerHTML = '<span class="n">' + esc(a.n.toUpperCase()) + '</span><b>' + esc(a.curto) + '</b><span class="st ' + a.st[0] + '">' + esc(a.st[1]) + '</span>';
+      b.addEventListener('click', function () { atoAtual = i; renderAtos(); });
+      b.addEventListener('keydown', function (e) {
+        var p = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+        if (p) { e.preventDefault(); atoAtual = (i + p + ATOS.length) % ATOS.length; renderAtos(); $('ato-' + atoAtual).focus(); }
+      });
+      tl.appendChild(b);
+    });
+    var a = ATOS[atoAtual], p = $('ato-painel');
+    p.setAttribute('aria-labelledby', 'ato-' + atoAtual);
+    var h = '<span class="st ' + a.st[0] + '">' + esc(a.st[1]) + '</span><h3 style="margin-top:12px">' + esc(a.n) + ' · ' + esc(a.nome) + '</h3>' +
+      '<p class="doc">Documento de origem: ' + esc(a.doc) + ' · ' + (a.disp ? 'fornecido (Artefato V)' : 'não fornecido nesta atualização') + '</p><div class="ato-grid">' +
+      '<div><h4>Objetivo</h4><p>' + esc(a.objetivo) + '</p></div><div><h4>Questão central</h4><p>' + esc(a.questao) + '</p></div>' +
+      '<div class="largo"><h4>Principais decisões</h4><ul>' + a.decisoes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+    if (a.trio) h += '<div class="largo"><div class="trio">' + a.trio.map(function (t) { return '<div><b>' + esc(t[0]) + '</b>' + esc(t[1]) + '</div>'; }).join('') + '</div></div>';
+    h += '<div><h4>Relação com o ato seguinte</h4><p>' + esc(a.relacao) + '</p></div><div><h4>Situação atual</h4><p>' + esc(a.situacao) + '</p></div></div>' +
+      '<p class="pendente"><b>Pendente:</b> ' + esc(a.pend) + '</p>';
+    h += '<div class="ato-nav">' + (a.irPara ? '<a class="btn btn-sm" href="#ato5">Ver o Ato V em detalhe</a>' : '') +
+      (atoAtual > 0 ? '<button type="button" class="btn btn-ghost btn-sm" id="ato-ant">← ' + esc(ATOS[atoAtual - 1].n) + '</button>' : '') +
+      (atoAtual < ATOS.length - 1 ? '<button type="button" class="btn btn-ghost btn-sm" id="ato-prox">' + esc(ATOS[atoAtual + 1].n) + ' →</button>' : '') + '</div>';
+    p.innerHTML = h;
+    var an = $('ato-ant'), pr = $('ato-prox');
+    if (an) an.addEventListener('click', function () { atoAtual--; renderAtos(); $('ato-' + atoAtual).focus(); });
+    if (pr) pr.addEventListener('click', function () { atoAtual++; renderAtos(); $('ato-' + atoAtual).focus(); });
+  }
+
+  /* ===== Undecálogo (Anexo C do Artefato V) ===== */
+  var LEIS = [
+    ['I', 'Da Fundação', 'Criar só mais um mapa de estacionamentos, sem resolver a dor real.', 'Testar se o motorista encontra uma opção sem procurar em vários lugares.', '% que encontra uma opção usando a plataforma', 'A pergunta do projeto e o protótipo existem. O percentual ainda não foi medido.'],
+    ['II', 'Da Metaestabilidade', 'Achar que a demanda é permanente.', 'Acompanhar grandes plataformas e o comportamento dos usuários.', 'Revisão trimestral de concorrentes', 'Ainda a produzir: nenhuma revisão registrada.'],
+    ['III', 'Do Tempo Tríbio', 'Não reservar recursos para testar.', 'Modo Beta: 20% do esforço e 10% da receita.', '% do esforço e R$ reservados ao Beta', 'A reserva está definida e já entra na conta do equilíbrio (12 parceiros em vez de 10).'],
+    ['IV', 'Da Rede', 'Confundir cadastro com efeito de rede.', 'Ativar o efeito só com as condições do Pilar 2.', 'Motoristas ativos × parceiros pagantes', 'Condições de ativação definidas. Nenhuma atingida: não há parceiros pagantes.'],
+    ['V', 'Do Subsídio Multilateral', 'Cobrar do motorista antes de gerar valor.', 'Motorista gratuito; estacionamento paga.', 'Usuários ativos mensais', 'Decisão registrada no modelo. Usuários ativos ainda não medidos.'],
+    ['VI', 'Da Unidade Econômica', 'Crescer sem conhecer a margem.', 'Só prospectar com margem e CAC calculados.', 'Margem e LTV/CAC', 'Margem de R$ 84 e LTV/CAC de 4,4 calculados como hipótese. Sem dados reais.'],
+    ['VII', 'Da Aquisição que Vira Relacionamento', 'Perder o parceiro depois de assinar.', 'Resumo mensal de consultas e contato na renovação.', 'Taxa de renovação', 'O resumo mensal está previsto no plano Profissional. A renovação ainda não pode ser medida.'],
+    ['VIII', 'Da Captura Comedida', 'Cobrar acima do valor percebido.', 'Teto de R$ 180 e planos testados.', 'Clientes novos por parceiro × mensalidade', 'Teto calculado (17 clientes novos por mês). Ainda sem teste com donos.'],
+    ['IX', 'Do Contexto Regulatório', 'Perder acesso aos dados.', 'Fontes autorizadas e confirmação com o dono.', '% de dados com fonte autorizada', 'Diretriz definida (LGPD; Zona Azul só com autorização). Nenhuma fonte autorizada confirmada ainda.'],
+    ['X', 'Da Falha Sistêmica', 'Informação errada derruba a confiança.', 'Auditoria semanal e canal de correção.', '% de acerto e tempo de correção', 'O canal de relato de erro existe no protótipo. O percentual de acerto ainda não foi medido.'],
+    ['XI', 'Da Coerência', 'Operação incompatível com a receita.', 'Revisar as cinco letras com dados.', 'Resultado operacional × custos', 'Régua MINTE² preenchida (Pilar 4). Maior incoerência: a letra N.']
+  ];
+  function renderLeis() {
+    $('leis').innerHTML = LEIS.map(function (l, i) {
+      return '<details class="det lei"' + (i === 0 ? ' open' : '') + '><summary><span><b style="font-family:var(--mono);color:var(--azul-2);margin-right:10px">' + esc(l[0]) + '</b>' + esc(l[1]) + '</span></summary><div class="corpo"><div class="ln">' +
+        '<div><h4>Risco para o Lente 8</h4><p>' + esc(l[2]) + '</p></div><div><h4>Decisão ou ação</h4><p>' + esc(l[3]) + '</p></div>' +
+        '<div><h4>Indicador</h4><p>' + esc(l[4]) + '</p></div><div><h4>Evidência hoje</h4><p>' + esc(l[5]) + '</p></div></div></div></details>';
+    }).join('');
+  }
+
+  /* ===== Tractatus ===== */
+  var TRAC = [
+    ['1', 'O mundo do nosso negócio é figital.', 'O problema acontece na rua, mas a solução vive no digital: uma plataforma que organiza a informação para quem está prestes a dirigir.', ['O problema acontece na rua, quando o motorista procura vaga.', 'A solução organiza a informação em uma plataforma digital.', 'Usuários e estacionamentos formam a dimensão social.']],
+    ['2', 'Nosso mercado é um campo de tensões.', 'Quem estaciona quer perto, barato e rápido, enquanto as vagas são limitadas e a informação confiável é escassa.', ['O motorista quer estacionar perto, pagar pouco e perder pouco tempo.', 'As vagas são limitadas e atendem necessidades diferentes.', 'A falta de informação confiável agrava o problema.']],
+    ['3', 'Nossa aposta é inovação sob incerteza.', 'Duas dúvidas decidem tudo: se os motoristas acharão útil e se os donos pagarão. A perda máxima é o que foi investido.', ['Não sabemos se os motoristas acharão a plataforma útil.', 'Não sabemos se os estacionamentos pagarão.', 'Começamos com R$ 1.300, oito semanas e perda máxima igual ao investimento.']],
+    ['4', 'Nosso negócio é fluxo, não estoque.', 'Cadastrar não basta: preço e horário mudam, e a informação só vale se for conferida de novo.', ['A informação precisa ser atualizada (1,5 h por parceiro ao mês).', 'O relacionamento continua depois do cadastro.', 'Os resultados orientam as próximas melhorias.']],
+    ['5', 'Somos um corpo sociotécnico.', 'A tecnologia organiza e apresenta; pessoas verificam, conversam com os donos e acompanham os resultados. A capacidade é limitada.', ['A tecnologia organiza e apresenta a informação.', 'Uma pessoa verifica os dados, conversa com os donos e acompanha os resultados.', 'Com 10 h por semana, atende-se cerca de 15 parceiros; acima disso, é preciso ajuda ou automação.']],
+    ['6', 'Nossa economia é a do relacionamento no tempo.', 'Cada parceiro custa para conquistar e só paga a conta se ficar. Ele permanece enquanto enxerga retorno.', ['A receita vem da assinatura mensal (R$ 120, hipótese).', 'O parceiro precisa ficar 2,3 meses para pagar o CAC; a hipótese é 10.', 'Ele só fica se enxergar retorno.']],
+    ['7', 'Nossa estratégia funda a economia, e a economia a prova.', 'Primeiro se prova que há valor, depois se descobre quanto custa entregá-lo, e só então se cresce.', ['Primeiro é preciso provar que há valor.', 'Depois descobrir o custo de entregá-lo (R$ 36 variáveis e R$ 800 fixos).', 'Só crescer se a receita cobrir os custos: 10 parceiros, ou 12 com o Beta.']],
+    ['8', 'Mantemo-nos em beta.', 'Parte do esforço e da receita fica reservada para testar; quando uma hipótese falha, o projeto muda.', ['20% do esforço e 10% da receita são reservados para experimentar.', 'Quando uma hipótese falha, mudamos.', 'Testar, corrigir e melhorar é a rotina.']]
+  ];
+  function renderTrac() {
+    $('trac').innerHTML = TRAC.map(function (t) {
+      return '<article><p class="no">' + t[0] + '</p><div><h3>' + esc(t[1]) + '</h3><p>' + esc(t[2]) + '</p><ol>' +
+        t[3].map(function (s, i) { return '<li><b>' + t[0] + '.' + (i + 1) + '</b>' + esc(s) + '</li>'; }).join('') + '</ol></div></article>';
+    }).join('');
+  }
+
+  /* ===== Simulador do modelo econômico (cenários do Artefato V) ===== */
+  var CEN = {
+    otimista:    { rec: 150, vr: 30, cac: 140, per: 14, fix: 800 },
+    base:        { rec: 120, vr: 36, cac: 192, per: 10, fix: 800 },
+    conservador: { rec: 90,  vr: 45, cac: 300, per: 6,  fix: 1000 },
+    adverso:     { rec: 69,  vr: 60, cac: 450, per: 4,  fix: 1200 }
+  };
+  var ids = { rec: 'c-rec', vr: 'c-var', cac: 'c-cac', per: 'c-per', fix: 'c-fix' };
+  var f1 = function (v) { return v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }); };
+  function calcular() {
+    var rec = +$('c-rec').value, vr = +$('c-var').value, cac = +$('c-cac').value, per = +$('c-per').value, fix = +$('c-fix').value, beta = $('c-beta').checked;
+    $('o-rec').textContent = brl(rec) + '/mês'; $('o-var').textContent = brl(vr) + '/mês'; $('o-cac').textContent = brl(cac);
+    $('o-per').textContent = per + ' meses'; $('o-fix').textContent = brl(fix) + '/mês';
+    var mar = rec - vr, ltv = mar * per, lc = cac ? ltv / cac : 0, pay = mar > 0 ? cac / mar : Infinity;
+    var util = mar - (beta ? 0.1 * rec : 0);
+    var pe = util > 0 ? Math.ceil(fix / util - 1e-9) : Infinity;
+    $('r-mar').textContent = brl(mar) + ' (' + Math.round(mar / rec * 100) + '%)';
+    $('r-ltv').textContent = brl(ltv);
+    var lcEl = $('r-lc'); lcEl.textContent = f1(Math.round(lc * 10) / 10); lcEl.className = lc >= 3 ? 'bom' : lc >= 1 ? 'medio' : 'ruim';
+    $('r-pay').textContent = isFinite(pay) ? f1(Math.round(pay * 10) / 10) + ' meses' : 'nunca';
+    $('r-chu').textContent = f1(Math.round(1000 / per) / 10) + '%';
+    $('r-pe').textContent = isFinite(pe) ? pe + ' parceiros' : 'não fecha';
+    var nota = 'Cada parceiro precisa ficar mais que ' + (isFinite(pay) ? f1(Math.round(pay * 10) / 10) : '—') + ' meses só para devolver o CAC. ';
+    if (isFinite(pay) && pay > per) nota = 'Atenção: o payback passa da permanência. Cada parceiro conquistado dá prejuízo. ';
+    if (isFinite(pe) && pe > 60) nota += 'Com cerca de 60 estacionamentos abordáveis no Centro (hipótese) e 20% de conversão, esse equilíbrio é inviável.';
+    else if (isFinite(pe)) nota += 'O mercado acessível no Centro (hipótese: cerca de 60) comporta essa meta, se a conversão ficar perto de 20%.';
+    $('r-nota').textContent = nota;
+  }
+  function preset(nome) {
+    var c = CEN[nome];
+    Object.keys(ids).forEach(function (k) { $(ids[k]).value = c[k]; });
+    Array.prototype.forEach.call(document.querySelectorAll('.presets .voto'), function (b) { b.setAttribute('aria-pressed', b.dataset.p === nome); });
+    calcular();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.presets .voto'), function (b) { b.addEventListener('click', function () { preset(b.dataset.p); }); });
+  Object.keys(ids).forEach(function (k) {
+    $(ids[k]).addEventListener('input', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.presets .voto'), function (b) { b.setAttribute('aria-pressed', 'false'); });
+      calcular();
+    });
+  });
+  $('c-beta').addEventListener('change', calcular);
+
+  /* ===== Revelação ao rolar ===== */
+  document.documentElement.classList.add('js-on');
+  var itens = document.querySelectorAll('[data-reveal]');
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) { es.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('visto'); io.unobserve(x.target); } }); }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+    itens.forEach(function (i) { io.observe(i); });
+  } else { itens.forEach(function (i) { i.classList.add('visto'); }); }
+
+  /* ===== Início ===== */
+  mapaHero();
+  renderAtos(); renderLeis(); renderTrac(); preset('base');
+  usarAtalho('recife-antigo');
+})();
+  </script>
+</body>
+</html>
